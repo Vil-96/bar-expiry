@@ -676,13 +676,41 @@
       </div>`);
   }
 
-  async function saveCatalogModal(row) {
+ async function saveCatalogModal(row) {
     const name = document.getElementById('c-name').value.trim();
     if (!name) return toast('Введите название');
     const closedDays = document.getElementById('c-closed').value;
     const openDays = document.getElementById('c-open').value;
     closeModal();
-    if (await apiPost({ action: 'saveCatalog', row, name, closedDays, openDays }, false)) toast('Справочник обновлён');
+
+    let localItem;
+    if (row) {
+      localItem = state.data.catalog.find(i => i.row === row);
+      if (localItem) {
+        localItem.name = name;
+        localItem.closedDays = closedDays;
+        localItem.openDays = openDays;
+      }
+    } else {
+      localItem = { row: null, name, closedDays, openDays };
+      state.data.catalog.push(localItem);
+    }
+
+    render();
+    toast('Справочник обновлён (сохраняется в фоне)');
+
+    try {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'saveCatalog', row, name, closedDays, openDays, pin: state.pin })
+      });
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error || 'Ошибка сервера');
+      if (!row && json.savedRow) localItem.row = json.savedRow;
+    } catch (err) {
+      toast('Ошибка сохранения: ' + err.message);
+    }
   }
 
   function esc(str) {
