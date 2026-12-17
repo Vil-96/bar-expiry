@@ -75,7 +75,7 @@
     .search-bar {
       width: 100%; padding: 11px 14px; border-radius: 12px;
       border: 1px solid var(--border); background: var(--card);
-      font-size: 15px; margin-bottom: 10px; outline: none;
+      font-size: 15px; outline: none;
     }
     .filters { display: flex; gap: 6px; margin-bottom: 12px; overflow-x: auto; padding-bottom: 2px; }
     .chip {
@@ -185,6 +185,10 @@
         <button class="btn-light" onclick="logout()" title="Выйти">Выход</button>
       </div>
     </header>
+
+    <div id="search-wrap" class="hidden" style="padding: 12px 14px 0; max-width: 720px; margin: 0 auto;">
+      <input id="global-search" class="search-bar" oninput="state.search=this.value; render();" />
+    </div>
 
     <main id="main-content"></main>
 
@@ -324,6 +328,21 @@
     document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
     const titles = { hot: 'Горит', open: 'Вскрытые', closed: 'Закрытые', catalog: 'Справочник' };
     document.getElementById('page-title').textContent = titles[tab];
+
+    const wrap = document.getElementById('search-wrap');
+    const input = document.getElementById('global-search');
+    if (tab === 'hot') {
+      wrap.classList.add('hidden');
+    } else {
+      wrap.classList.remove('hidden');
+      input.value = '';
+      const placeholders = {
+        open: 'Поиск по вскрытым...',
+        closed: 'Поиск по закрытым...',
+        catalog: `Поиск по справочнику (${state.data.catalog.length} поз.)...`
+      };
+      input.placeholder = placeholders[tab];
+    }
     render();
   }
 
@@ -333,7 +352,7 @@
     }
   }
 
- function daysBadge(days, limitWarn) {
+  function daysBadge(days, limitWarn) {
     if (days === null || days === undefined) return `<span class="badge badge-gray">Нет даты</span>`;
     const d = Math.round(days);
     if (d <= 1) return `<span class="badge badge-danger">${d <= 0 ? 'Просрочено' : '1 дн.'}</span>`;
@@ -343,8 +362,9 @@
 
   function cardClass(days, limitWarn) {
     if (days === null || days === undefined) return 'card nodate';
-    if (days <= 1) return 'card urgent';
-    if (days <= limitWarn) return 'card warn';
+    const d = Math.round(days);
+    if (d <= 1) return 'card urgent';
+    if (d <= limitWarn) return 'card warn';
     return 'card';
   }
 
@@ -409,7 +429,6 @@
     if (state.filter === 'hot') list = list.filter(i => i.daysLeft !== null && i.daysLeft <= 3);
 
     let html = `
-      <input class="search-bar" placeholder="Поиск по вскрытым..." value="${esc(state.search)}" oninput="state.search=this.value; render();" />
       <div class="filters">
         <button class="chip ${state.filter==='all'?'active':''}" onclick="state.filter='all'; render();">Все (${state.data.open.length})</button>
         <button class="chip ${state.filter==='nodate'?'active':''}" onclick="state.filter='nodate'; render();">Без даты</button>
@@ -448,7 +467,6 @@
     if (state.filter === 'hot') list = list.filter(i => i.daysLeft !== null && i.daysLeft <= 30);
 
     let html = `
-      <input class="search-bar" placeholder="Поиск по закрытым..." value="${esc(state.search)}" oninput="state.search=this.value; render();" />
       <div class="filters">
         <button class="chip ${state.filter==='all'?'active':''}" onclick="state.filter='all'; render();">Все (${state.data.closed.length})</button>
         <button class="chip ${state.filter==='nodate'?'active':''}" onclick="state.filter='nodate'; render();">Без даты</button>
@@ -483,9 +501,9 @@
     const list = state.data.catalog.filter(i => i.name.toLowerCase().includes(q)).slice(0, 120);
     const isAdmin = state.role === 'admin';
 
-    let html = `
-      <input class="search-bar" placeholder="Поиск по справочнику (${state.data.catalog.length} поз.)..." value="${esc(state.search)}" oninput="state.search=this.value; render();" />
-      ${isAdmin ? `<button class="btn-primary btn-full" style="margin-bottom:12px;" onclick="openCatalogModal()">+ Новая позиция в справочник</button>` : ''}`;
+    let html = isAdmin
+      ? `<button class="btn-primary btn-full" style="margin-bottom:12px;" onclick="openCatalogModal()">+ Новая позиция в справочник</button>`
+      : '';
 
     if (!list.length) html += `<div class="empty">Ничего не найдено</div>`;
     list.forEach(item => {
@@ -676,7 +694,7 @@
       </div>`);
   }
 
- async function saveCatalogModal(row) {
+  async function saveCatalogModal(row) {
     const name = document.getElementById('c-name').value.trim();
     if (!name) return toast('Введите название');
     const closedDays = document.getElementById('c-closed').value;
