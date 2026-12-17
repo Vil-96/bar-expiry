@@ -167,7 +167,8 @@
     <div class="login-box">
       <h1>Учет сроков</h1>
       <p>Введите PIN-код для доступа к таблице</p>
-      <input id="pin-input" class="pin-input" type="password" inputmode="numeric" maxlength="8" placeholder="••••" />
+      <input id="pin-input" class="pin-input" type="tel" inputmode="numeric" maxlength="8" placeholder="••••"
+       autocomplete="off" style="-webkit-text-security: disc;" onfocus="this.value=''" />
       <button class="btn-primary btn-full" onclick="login()">Войти</button>
       <p id="login-error" style="color:var(--danger); margin-top:12px; margin-bottom:0;" class="hidden"></p>
     </div>
@@ -181,7 +182,7 @@
         <span id="role-badge" class="role-badge">Бар</span>
       </div>
       <div class="header-actions">
-        <button class="btn-light" onclick="syncNow()" title="Сортировать и отправить в календарь">🔄 В календарь</button>
+       <button class="btn-light" onclick="syncNow(this)" title="Сортировать и отправить в календарь">🔄 В календарь</button>
         <button class="btn-light" onclick="logout()" title="Выйти">Выход</button>
       </div>
     </header>
@@ -346,9 +347,21 @@
     render();
   }
 
-  async function syncNow() {
-    if (await apiPost({ action: 'syncNow' }, false)) {
-      toast('Отсортировано и синхронизировано с календарём');
+  async function syncNow(btn) {
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '⏳ Синхронизация...';
+    }
+    toast('Синхронизация запущена в фоне...');
+    try {
+      if (await apiPost({ action: 'syncNow' }, true)) {
+        toast('Отсортировано и отправлено в календарь');
+      }
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = '🔄 В календарь';
+      }
     }
   }
 
