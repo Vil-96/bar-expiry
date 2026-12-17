@@ -155,6 +155,7 @@
       position: fixed; top: 64px; left: 50%; transform: translateX(-50%);
       background: #1f2937; color: #fff; padding: 10px 16px; border-radius: 10px;
       font-size: 13px; z-index: 90; box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+      white-space: nowrap;
     }
     .empty { text-align: center; color: var(--muted); padding: 28px 12px; font-size: 14px; }
   </style>
@@ -212,7 +213,6 @@
   <div id="toast" class="hidden"></div>
 
 <script>
-  // === ВСТАВЬТЕ ВАШ URL ВЕБ-ПРИЛОЖЕНИЯ APPS SCRIPT НИЖЕ ===
   const API_URL = 'https://script.google.com/macros/s/AKfycbzsiLVQ-z5ocwvASf7RRLfXVKbENNK4M6p02Ie48wnRnHYW7HCmnjOIq7DUtcwMP5yUPQ/exec';
 
   let state = {
@@ -242,11 +242,13 @@
     document.getElementById('loader').classList.toggle('hidden', !show);
   }
 
+  let toastTimer = null;
   function toast(msg) {
     const el = document.getElementById('toast');
     el.textContent = msg;
     el.classList.remove('hidden');
-    setTimeout(() => el.classList.add('hidden'), 2600);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
   }
 
   async function apiGet(pin) {
@@ -254,8 +256,8 @@
     return await res.json();
   }
 
-  async function apiPost(payload) {
-    showLoader(true);
+  async function apiPost(payload, silent = false) {
+    if (!silent) showLoader(true);
     try {
       const res = await fetch(API_URL, {
         method: 'POST',
@@ -264,14 +266,16 @@
       });
       const json = await res.json();
       if (!json.ok) throw new Error(json.error || 'Ошибка сервера');
-      state.data = json.data;
-      render();
+      if (json.data) {
+        state.data = json.data;
+        render();
+      }
       return true;
     } catch (err) {
-      toast('Ошибка: ' + err.message);
+      toast('Ошибка сохранения: ' + err.message);
       return false;
     } finally {
-      showLoader(false);
+      if (!silent) showLoader(false);
     }
   }
 
@@ -324,7 +328,7 @@
   }
 
   async function syncNow() {
-    if (await apiPost({ action: 'syncNow' })) {
+    if (await apiPost({ action: 'syncNow' }, false)) {
       toast('Отсортировано и синхронизировано с календарём');
     }
   }
@@ -500,13 +504,64 @@
     main.innerHTML = html;
   }
 
-  // === Действия ===
-  async function setOpenToday(row) {
-    if (await apiPost({ action: 'updateOpen', row, date: todayIso() })) toast('Дата вскрытия обновлена');
+  // === Локальный расчёт + фоновая отправка ===
+  function calcDaysLeft(expiryIso) {
+    if (!expiryIso) return null;
+    const exp = new Date(expiryIso + 'T00:00:00');
+    const today = new Date(todayIso() + 'T00:00:00');
+    return Math.round((exp - today) / 86400000);
   }
 
-  async function clearOpenDate(row) {
-    if (await apiPost({ action: 'updateOpen', row, date: '' })) toast('Дата очищена, событие удалено');
+  function addDaysIso(startIso, days) {
+    const d = new Date(startIso + 'T00:00:00');
+    d.setDate(d.getDate() + Number(days));
+    const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, '0'), day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function applyOpenLocal(row, newDate) {
+    const item = state.data.open.find(i => i.row === row);
+    if (!item) return;
+    item.date = newDate;
+    if (!newDate) {
+      item.expiry = '';
+      item.daysLeft = null;
+    } else if (item.shelfLife) {
+      item.expiry = addDaysIso(newDate, item.shelfLife);
+      item.daysLeft = calcDaysLeft(item.expiry);
+    }
+    render();
+  }
+
+  function applyClosedLocal(row, prodDate, manualExpiry) {
+    const item = state.data.closed.find(i => i.row === row);
+    if (!item) return;
+    item.prodDate = prodDate;
+    item.manualExpiry = manualExpiry;
+    if (manualExpiry) {
+      item.expiry = manualExpiry;
+      item.daysLeft = calcDaysLeft(manualExpiry);
+    } else if (prodDate && item.shelfLife) {
+      item.expiry = addDaysIso(prodDate, item.shelfLife);
+      item.daysLeft = calcDaysLeft(item.expiry);
+    } else {
+      item.expiry = '';
+      item.daysLeft = null;
+    }
+    render();
+  }
+
+  function setOpenToday(row) {
+    const date = todayIso();
+    applyOpenLocal(row, date);
+    toast('Обновлено (сохраняется в фоне)');
+    apiPost({ action: 'updateOpen', row, date }, true);
+  }
+
+  function clearOpenDate(row) {
+    applyOpenLocal(row, '');
+    toast('Дата очищена (сохраняется в фоне)');
+    apiPost({ action: 'updateOpen', row, date: '' }, true);
   }
 
   function showModal(html) {
@@ -534,10 +589,12 @@
       </div>`);
   }
 
-  async function saveOpenModal(row) {
+  function saveOpenModal(row) {
     const date = document.getElementById('m-date').value;
     closeModal();
-    if (await apiPost({ action: 'updateOpen', row, date })) toast('Сохранено');
+    applyOpenLocal(row, date);
+    toast('Сохранено');
+    apiPost({ action: 'updateOpen', row, date }, true);
   }
 
   function openClosedModal(row) {
@@ -558,11 +615,13 @@
       </div>`);
   }
 
-  async function saveClosedModal(row) {
+  function saveClosedModal(row) {
     const prodDate = document.getElementById('m-prod').value;
     const manualExpiry = document.getElementById('m-exp').value;
     closeModal();
-    if (await apiPost({ action: 'updateClosed', row, prodDate, manualExpiry })) toast('Сохранено');
+    applyClosedLocal(row, prodDate, manualExpiry);
+    toast('Сохранено');
+    apiPost({ action: 'updateClosed', row, prodDate, manualExpiry }, true);
   }
 
   function openAddModal(type) {
@@ -595,11 +654,11 @@
     closeModal();
     if (type === 'open') {
       const date = document.getElementById('m-date').value;
-      if (await apiPost({ action: 'addOpen', name, date })) toast('Добавлено');
+      if (await apiPost({ action: 'addOpen', name, date }, false)) toast('Добавлено');
     } else {
       const prodDate = document.getElementById('m-prod').value;
       const manualExpiry = document.getElementById('m-exp').value;
-      if (await apiPost({ action: 'addClosed', name, prodDate, manualExpiry })) toast('Добавлено');
+      if (await apiPost({ action: 'addClosed', name, prodDate, manualExpiry }, false)) toast('Добавлено');
     }
   }
 
@@ -622,14 +681,13 @@
     const closedDays = document.getElementById('c-closed').value;
     const openDays = document.getElementById('c-open').value;
     closeModal();
-    if (await apiPost({ action: 'saveCatalog', row, name, closedDays, openDays })) toast('Справочник обновлён');
+    if (await apiPost({ action: 'saveCatalog', row, name, closedDays, openDays }, false)) toast('Справочник обновлён');
   }
 
   function esc(str) {
     return String(str || '').replace(/[&<>"']/g, s => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[s]));
   }
 
-  // Автовход, если PIN уже сохранён
   if (state.pin) login(state.pin);
 </script>
 </body>
