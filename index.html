@@ -333,11 +333,12 @@
     }
   }
 
-  function daysBadge(days, limitWarn) {
+ function daysBadge(days, limitWarn) {
     if (days === null || days === undefined) return `<span class="badge badge-gray">Нет даты</span>`;
-    if (days <= 1) return `<span class="badge badge-danger">${days <= 0 ? 'Просрочено' : '1 дн.'}</span>`;
-    if (days <= limitWarn) return `<span class="badge badge-warn">${days} дн.</span>`;
-    return `<span class="badge badge-ok">${days} дн.</span>`;
+    const d = Math.round(days);
+    if (d <= 1) return `<span class="badge badge-danger">${d <= 0 ? 'Просрочено' : '1 дн.'}</span>`;
+    if (d <= limitWarn) return `<span class="badge badge-warn">${d} дн.</span>`;
+    return `<span class="badge badge-ok">${d} дн.</span>`;
   }
 
   function cardClass(days, limitWarn) {
