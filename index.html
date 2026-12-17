@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Учет сроков — Бар</title>
+  <style>
+    :root {
+      --bg: #f4f5f7;
+      --card: #ffffff;
+      --text: #1c1e21;
+      --muted: #65676b;
+      --border: #e4e6eb;
+      --primary: #2563eb;
+      --danger: #dc2626;
+      --danger-bg: #fef2f2;
+      --warn: #d97706;
+      --warn-bg: #fffbeb;
+      --ok: #16a34a;
+      --ok-bg: #f0fdf4;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--text); padding-bottom: 76px;
+    }
+    .hidden { display: none !important; }
+
+    /* Экран входа */
+    #login-screen {
+      min-height: 100vh; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; padding: 24px;
+    }
+    .login-box {
+      background: var(--card); padding: 28px 24px; border-radius: 16px;
+      width: 100%; max-width: 340px; box-shadow: 0 4px 20px rgba(0,0,0,0.06);
+      text-align: center;
+    }
+    .login-box h1 { margin: 0 0 8px; font-size: 22px; }
+    .login-box p { margin: 0 0 20px; color: var(--muted); font-size: 14px; }
+    .pin-input {
+      width: 100%; font-size: 24px; text-align: center; letter-spacing: 8px;
+      padding: 12px; border: 2px solid var(--border); border-radius: 12px;
+      margin-bottom: 14px; outline: none;
+    }
+    .pin-input:focus { border-color: var(--primary); }
+
+    /* Шапка */
+    header {
+      position: sticky; top: 0; z-index: 20; background: var(--card);
+      border-bottom: 1px solid var(--border); padding: 12px 14px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .header-title { font-weight: 700; font-size: 17px; display: flex; align-items: center; gap: 6px; }
+    .role-badge {
+      font-size: 11px; padding: 2px 7px; border-radius: 99px;
+      background: #eff6ff; color: var(--primary); font-weight: 600;
+    }
+    .header-actions { display: flex; gap: 6px; }
+
+    /* Кнопки */
+    button {
+      border: none; border-radius: 10px; font-weight: 600; cursor: pointer;
+      font-size: 13px; padding: 9px 12px; transition: opacity 0.15s;
+    }
+    button:active { opacity: 0.7; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-light { background: var(--bg); color: var(--text); border: 1px solid var(--border); }
+    .btn-danger { background: var(--danger-bg); color: var(--danger); }
+    .btn-ok { background: var(--ok-bg); color: var(--ok); }
+    .btn-full { width: 100%; padding: 12px; font-size: 15px; }
+
+    /* Контент */
+    main { padding: 12px 14px; max-width: 720px; margin: 0 auto; }
+    .search-bar {
+      width: 100%; padding: 11px 14px; border-radius: 12px;
+      border: 1px solid var(--border); background: var(--card);
+      font-size: 15px; margin-bottom: 10px; outline: none;
+    }
+    .filters { display: flex; gap: 6px; margin-bottom: 12px; overflow-x: auto; padding-bottom: 2px; }
+    .chip {
+      padding: 7px 12px; border-radius: 99px; background: var(--card);
+      border: 1px solid var(--border); font-size: 13px; color: var(--muted); white-space: nowrap;
+    }
+    .chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .section-title {
+      font-size: 13px; font-weight: 700; text-transform: uppercase;
+      color: var(--muted); margin: 16px 0 8px; letter-spacing: 0.4px;
+    }
+
+    /* Карточки */
+    .card {
+      background: var(--card); border-radius: 14px; padding: 12px 14px;
+      margin-bottom: 10px; border: 1px solid var(--border);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    }
+    .card.urgent { border-left: 4px solid var(--danger); background: #fffafa; }
+    .card.warn { border-left: 4px solid var(--warn); background: #fffdf5; }
+    .card.nodate { border-left: 4px solid #9ca3af; }
+
+    .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .card-name { font-weight: 600; font-size: 15px; line-height: 1.3; }
+    .badge {
+      font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 8px; white-space: nowrap;
+    }
+    .badge-danger { background: var(--danger-bg); color: var(--danger); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn); }
+    .badge-ok { background: var(--ok-bg); color: var(--ok); }
+    .badge-gray { background: #f3f4f6; color: #4b5563; }
+
+    .card-meta { font-size: 13px; color: var(--muted); margin-top: 6px; display: flex; flex-wrap: wrap; gap: 10px; }
+    .card-actions { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+    .card-actions button { flex: 1; min-width: 90px; }
+
+    /* Нижняя навигация */
+    nav {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 20;
+      background: var(--card); border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px 4px 10px;
+    }
+    .nav-btn {
+      background: none; color: var(--muted); display: flex; flex-direction: column;
+      align-items: center; gap: 3px; font-size: 11px; padding: 4px; border-radius: 8px;
+    }
+    .nav-btn.active { color: var(--primary); }
+    .nav-icon { font-size: 19px; line-height: 1; }
+
+    /* Модальное окно */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 50;
+      display: flex; align-items: flex-end; justify-content: center;
+    }
+    .modal {
+      background: var(--card); width: 100%; max-width: 520px;
+      border-radius: 18px 18px 0 0; padding: 20px 18px 28px;
+      max-height: 88vh; overflow-y: auto;
+    }
+    .modal h2 { margin: 0 0 14px; font-size: 18px; }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 5px; }
+    .field input, .field select {
+      width: 100%; padding: 11px; border-radius: 10px;
+      border: 1px solid var(--border); font-size: 15px; background: #fff;
+    }
+    .modal-actions { display: flex; gap: 8px; margin-top: 16px; }
+    .modal-actions button { flex: 1; padding: 12px; }
+
+    /* Индикатор загрузки и тосты */
+    #loader {
+      position: fixed; inset: 0; background: rgba(255,255,255,0.75); z-index: 100;
+      display: flex; align-items: center; justify-content: center; font-weight: 600;
+    }
+    #toast {
+      position: fixed; top: 64px; left: 50%; transform: translateX(-50%);
+      background: #1f2937; color: #fff; padding: 10px 16px; border-radius: 10px;
+      font-size: 13px; z-index: 90; box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    }
+    .empty { text-align: center; color: var(--muted); padding: 28px 12px; font-size: 14px; }
+  </style>
+</head>
+<body>
+
+  <!-- Экран входа -->
+  <div id="login-screen">
+    <div class="login-box">
+      <h1>Учет сроков</h1>
+      <p>Введите PIN-код для доступа к таблице</p>
+      <input id="pin-input" class="pin-input" type="password" inputmode="numeric" maxlength="8" placeholder="••••" />
+      <button class="btn-primary btn-full" onclick="login()">Войти</button>
+      <p id="login-error" style="color:var(--danger); margin-top:12px; margin-bottom:0;" class="hidden"></p>
+    </div>
+  </div>
+
+  <!-- Основное приложение -->
+  <div id="app" class="hidden">
+    <header>
+      <div class="header-title">
+        <span id="page-title">Горит</span>
+        <span id="role-badge" class="role-badge">Бар</span>
+      </div>
+      <div class="header-actions">
+        <button class="btn-light" onclick="syncNow()" title="Сортировать и отправить в календарь">🔄 В календарь</button>
+        <button class="btn-light" onclick="logout()" title="Выйти">Выход</button>
+      </div>
+    </header>
+
+    <main id="main-content"></main>
+
+    <nav>
+      <button class="nav-btn active" data-tab="hot" onclick="switchTab('hot')">
+        <span class="nav-icon">🔥</span><span>Горит</span>
+      </button>
+      <button class="nav-btn" data-tab="open" onclick="switchTab('open')">
+        <span class="nav-icon">🍷</span><span>Вскрытые</span>
+      </button>
+      <button class="nav-btn" data-tab="closed" onclick="switchTab('closed')">
+        <span class="nav-icon">📦</span><span>Закрытые</span>
+      </button>
+      <button class="nav-btn" data-tab="catalog" onclick="switchTab('catalog')">
+        <span class="nav-icon">📖</span><span>Справочник</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Модальное окно -->
+  <div id="modal-backdrop" class="modal-backdrop hidden" onclick="closeModal(event)">
+    <div class="modal" id="modal-content" onclick="event.stopPropagation()"></div>
+  </div>
+
+  <div id="loader" class="hidden">Загрузка...</div>
+  <div id="toast" class="hidden"></div>
+
+<script>
+  // === ВСТАВЬТЕ ВАШ URL ВЕБ-ПРИЛОЖЕНИЯ APPS SCRIPT НИЖЕ ===
+  const API_URL = 'https://script.google.com/macros/s/AKfycbzsiLVQ-z5ocwvASf7RRLfXVKbENNK4M6p02Ie48wnRnHYW7HCmnjOIq7DUtcwMP5yUPQ/exec';
+
+  let state = {
+    pin: localStorage.getItem('bar_expiry_pin') || '',
+    role: '',
+    tab: 'hot',
+    search: '',
+    filter: 'all',
+    data: { open: [], closed: [], catalog: [], missingOpen: [], missingClosed: [] }
+  };
+
+  function todayIso() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function fmtDate(iso) {
+    if (!iso) return '—';
+    const [y, m, d] = iso.split('-');
+    return `${d}.${m}.${y}`;
+  }
+
+  function showLoader(show) {
+    document.getElementById('loader').classList.toggle('hidden', !show);
+  }
+
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    setTimeout(() => el.classList.add('hidden'), 2600);
+  }
+
+  async function apiGet(pin) {
+    const res = await fetch(`${API_URL}?pin=${encodeURIComponent(pin)}`);
+    return await res.json();
+  }
+
+  async function apiPost(payload) {
+    showLoader(true);
+    try {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ ...payload, pin: state.pin })
+      });
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error || 'Ошибка сервера');
+      state.data = json.data;
+      render();
+      return true;
+    } catch (err) {
+      toast('Ошибка: ' + err.message);
+      return false;
+    } finally {
+      showLoader(false);
+    }
+  }
+
+  async function login(savedPin) {
+    const pin = savedPin || document.getElementById('pin-input').value.trim();
+    if (!pin) return;
+    const errEl = document.getElementById('login-error');
+    errEl.classList.add('hidden');
+    showLoader(true);
+    try {
+      const json = await apiGet(pin);
+      if (!json.ok) {
+        errEl.textContent = json.error || 'Неверный PIN-код';
+        errEl.classList.remove('hidden');
+        localStorage.removeItem('bar_expiry_pin');
+        return;
+      }
+      state.pin = pin;
+      state.role = json.role;
+      state.data = json.data;
+      localStorage.setItem('bar_expiry_pin', pin);
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('app').classList.remove('hidden');
+      document.getElementById('role-badge').textContent = state.role === 'admin' ? 'Админ' : 'Бар';
+      render();
+    } catch (e) {
+      errEl.textContent = 'Не удалось подключиться к таблице';
+      errEl.classList.remove('hidden');
+    } finally {
+      showLoader(false);
+    }
+  }
+
+  function logout() {
+    localStorage.removeItem('bar_expiry_pin');
+    state.pin = '';
+    document.getElementById('pin-input').value = '';
+    document.getElementById('app').classList.add('hidden');
+    document.getElementById('login-screen').classList.remove('hidden');
+  }
+
+  function switchTab(tab) {
+    state.tab = tab;
+    state.search = '';
+    state.filter = 'all';
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+    const titles = { hot: 'Горит', open: 'Вскрытые', closed: 'Закрытые', catalog: 'Справочник' };
+    document.getElementById('page-title').textContent = titles[tab];
+    render();
+  }
+
+  async function syncNow() {
+    if (await apiPost({ action: 'syncNow' })) {
+      toast('Отсортировано и синхронизировано с календарём');
+    }
+  }
+
+  function daysBadge(days, limitWarn) {
+    if (days === null || days === undefined) return `<span class="badge badge-gray">Нет даты</span>`;
+    if (days <= 1) return `<span class="badge badge-danger">${days <= 0 ? 'Просрочено' : '1 дн.'}</span>`;
+    if (days <= limitWarn) return `<span class="badge badge-warn">${days} дн.</span>`;
+    return `<span class="badge badge-ok">${days} дн.</span>`;
+  }
+
+  function cardClass(days, limitWarn) {
+    if (days === null || days === undefined) return 'card nodate';
+    if (days <= 1) return 'card urgent';
+    if (days <= limitWarn) return 'card warn';
+    return 'card';
+  }
+
+  function render() {
+    const main = document.getElementById('main-content');
+    if (state.tab === 'hot') renderHot(main);
+    else if (state.tab === 'open') renderOpen(main);
+    else if (state.tab === 'closed') renderClosed(main);
+    else if (state.tab === 'catalog') renderCatalog(main);
+  }
+
+  function renderHot(main) {
+    const hotOpen = state.data.open.filter(i => i.daysLeft !== null && i.daysLeft <= 3);
+    const hotClosed = state.data.closed.filter(i => i.daysLeft !== null && i.daysLeft <= 30);
+
+    let html = `<div class="section-title">Вскрытые (≤ 3 дней) — ${hotOpen.length}</div>`;
+    if (!hotOpen.length) html += `<div class="empty">Всё в порядке 👍</div>`;
+    hotOpen.forEach(item => {
+      html += `
+        <div class="${cardClass(item.daysLeft, 3)}">
+          <div class="card-top">
+            <div class="card-name">${esc(item.name)}</div>
+            ${daysBadge(item.daysLeft, 3)}
+          </div>
+          <div class="card-meta">
+            <span>Вскрыто: ${fmtDate(item.date)}</span>
+            <span>Годен до: <b>${fmtDate(item.expiry)}</b></span>
+          </div>
+          <div class="card-actions">
+            <button class="btn-ok" onclick="setOpenToday(${item.row})">Вскрыто сегодня</button>
+            <button class="btn-danger" onclick="clearOpenDate(${item.row})">Закончилось</button>
+          </div>
+        </div>`;
+    });
+
+    html += `<div class="section-title">Закрытые (≤ 30 дней) — ${hotClosed.length}</div>`;
+    if (!hotClosed.length) html += `<div class="empty">Нет позиций с истекающим сроком</div>`;
+    hotClosed.forEach(item => {
+      html += `
+        <div class="${cardClass(item.daysLeft, 30)}">
+          <div class="card-top">
+            <div class="card-name">${esc(item.name)}</div>
+            ${daysBadge(item.daysLeft, 30)}
+          </div>
+          <div class="card-meta">
+            <span>Произв.: ${fmtDate(item.prodDate)}</span>
+            <span>Годен до: <b>${fmtDate(item.expiry)}</b></span>
+          </div>
+          <div class="card-actions">
+            <button class="btn-light" onclick="openClosedModal(${item.row})">Изменить дату</button>
+          </div>
+        </div>`;
+    });
+
+    main.innerHTML = html;
+  }
+
+  function renderOpen(main) {
+    const q = state.search.toLowerCase();
+    let list = state.data.open.filter(i => i.name.toLowerCase().includes(q));
+    if (state.filter === 'nodate') list = list.filter(i => !i.date);
+    if (state.filter === 'hot') list = list.filter(i => i.daysLeft !== null && i.daysLeft <= 3);
+
+    let html = `
+      <input class="search-bar" placeholder="Поиск по вскрытым..." value="${esc(state.search)}" oninput="state.search=this.value; render();" />
+      <div class="filters">
+        <button class="chip ${state.filter==='all'?'active':''}" onclick="state.filter='all'; render();">Все (${state.data.open.length})</button>
+        <button class="chip ${state.filter==='nodate'?'active':''}" onclick="state.filter='nodate'; render();">Без даты</button>
+        <button class="chip ${state.filter==='hot'?'active':''}" onclick="state.filter='hot'; render();">Истекают</button>
+        <button class="chip" onclick="openAddModal('open')">+ Добавить из справочника</button>
+      </div>`;
+
+    if (!list.length) html += `<div class="empty">Ничего не найдено</div>`;
+    list.forEach(item => {
+      html += `
+        <div class="${cardClass(item.daysLeft, 3)}">
+          <div class="card-top">
+            <div class="card-name">${esc(item.name)}</div>
+            ${daysBadge(item.daysLeft, 3)}
+          </div>
+          <div class="card-meta">
+            <span>Срок: ${item.shelfLife || '—'} дн.</span>
+            <span>Вскрыто: ${fmtDate(item.date)}</span>
+            <span>До: <b>${fmtDate(item.expiry)}</b></span>
+          </div>
+          <div class="card-actions">
+            <button class="btn-ok" onclick="setOpenToday(${item.row})">Сегодня</button>
+            <button class="btn-light" onclick="openEditOpenModal(${item.row})">Другая дата</button>
+            ${item.date ? `<button class="btn-danger" onclick="clearOpenDate(${item.row})">Закончилось</button>` : ''}
+          </div>
+        </div>`;
+    });
+
+    main.innerHTML = html;
+  }
+
+  function renderClosed(main) {
+    const q = state.search.toLowerCase();
+    let list = state.data.closed.filter(i => i.name.toLowerCase().includes(q));
+    if (state.filter === 'nodate') list = list.filter(i => !i.prodDate && !i.manualExpiry);
+    if (state.filter === 'hot') list = list.filter(i => i.daysLeft !== null && i.daysLeft <= 30);
+
+    let html = `
+      <input class="search-bar" placeholder="Поиск по закрытым..." value="${esc(state.search)}" oninput="state.search=this.value; render();" />
+      <div class="filters">
+        <button class="chip ${state.filter==='all'?'active':''}" onclick="state.filter='all'; render();">Все (${state.data.closed.length})</button>
+        <button class="chip ${state.filter==='nodate'?'active':''}" onclick="state.filter='nodate'; render();">Без даты</button>
+        <button class="chip ${state.filter==='hot'?'active':''}" onclick="state.filter='hot'; render();">≤ 30 дней</button>
+        <button class="chip" onclick="openAddModal('closed')">+ Добавить из справочника</button>
+      </div>`;
+
+    if (!list.length) html += `<div class="empty">Ничего не найдено</div>`;
+    list.forEach(item => {
+      html += `
+        <div class="${cardClass(item.daysLeft, 30)}">
+          <div class="card-top">
+            <div class="card-name">${esc(item.name)}</div>
+            ${daysBadge(item.daysLeft, 30)}
+          </div>
+          <div class="card-meta">
+            <span>Срок: ${item.shelfLife || '—'} дн.</span>
+            <span>Произв.: ${fmtDate(item.prodDate)}</span>
+            <span>Годен до: <b>${fmtDate(item.expiry)}</b></span>
+          </div>
+          <div class="card-actions">
+            <button class="btn-light" onclick="openClosedModal(${item.row})">Изменить даты</button>
+          </div>
+        </div>`;
+    });
+
+    main.innerHTML = html;
+  }
+
+  function renderCatalog(main) {
+    const q = state.search.toLowerCase();
+    const list = state.data.catalog.filter(i => i.name.toLowerCase().includes(q)).slice(0, 120);
+    const isAdmin = state.role === 'admin';
+
+    let html = `
+      <input class="search-bar" placeholder="Поиск по справочнику (${state.data.catalog.length} поз.)..." value="${esc(state.search)}" oninput="state.search=this.value; render();" />
+      ${isAdmin ? `<button class="btn-primary btn-full" style="margin-bottom:12px;" onclick="openCatalogModal()">+ Новая позиция в справочник</button>` : ''}`;
+
+    if (!list.length) html += `<div class="empty">Ничего не найдено</div>`;
+    list.forEach(item => {
+      html += `
+        <div class="card">
+          <div class="card-top">
+            <div class="card-name">${esc(item.name)}</div>
+            ${isAdmin ? `<button class="btn-light" style="padding:5px 9px;" onclick="openCatalogModal(${item.row})">✏️</button>` : ''}
+          </div>
+          <div class="card-meta">
+            <span>Закрытый: <b>${item.closedDays || '—'} дн.</b></span>
+            <span>После вскрытия: <b>${item.openDays || '—'} дн.</b></span>
+          </div>
+        </div>`;
+    });
+
+    main.innerHTML = html;
+  }
+
+  // === Действия ===
+  async function setOpenToday(row) {
+    if (await apiPost({ action: 'updateOpen', row, date: todayIso() })) toast('Дата вскрытия обновлена');
+  }
+
+  async function clearOpenDate(row) {
+    if (await apiPost({ action: 'updateOpen', row, date: '' })) toast('Дата очищена, событие удалено');
+  }
+
+  function showModal(html) {
+    document.getElementById('modal-content').innerHTML = html;
+    document.getElementById('modal-backdrop').classList.remove('hidden');
+  }
+
+  function closeModal(e) {
+    if (!e || e.target.id === 'modal-backdrop') {
+      document.getElementById('modal-backdrop').classList.add('hidden');
+    }
+  }
+
+  function openEditOpenModal(row) {
+    const item = state.data.open.find(i => i.row === row);
+    showModal(`
+      <h2>${esc(item.name)}</h2>
+      <div class="field">
+        <label>Дата вскрытия</label>
+        <input id="m-date" type="date" value="${item.date || todayIso()}" />
+      </div>
+      <div class="modal-actions">
+        <button class="btn-light" onclick="closeModal()">Отмена</button>
+        <button class="btn-primary" onclick="saveOpenModal(${row})">Сохранить</button>
+      </div>`);
+  }
+
+  async function saveOpenModal(row) {
+    const date = document.getElementById('m-date').value;
+    closeModal();
+    if (await apiPost({ action: 'updateOpen', row, date })) toast('Сохранено');
+  }
+
+  function openClosedModal(row) {
+    const item = state.data.closed.find(i => i.row === row);
+    showModal(`
+      <h2>${esc(item.name)}</h2>
+      <div class="field">
+        <label>Дата производства</label>
+        <input id="m-prod" type="date" value="${item.prodDate || ''}" />
+      </div>
+      <div class="field">
+        <label>Или укажите напрямую «Годен до»</label>
+        <input id="m-exp" type="date" value="${item.manualExpiry || ''}" />
+      </div>
+      <div class="modal-actions">
+        <button class="btn-light" onclick="closeModal()">Отмена</button>
+        <button class="btn-primary" onclick="saveClosedModal(${row})">Сохранить</button>
+      </div>`);
+  }
+
+  async function saveClosedModal(row) {
+    const prodDate = document.getElementById('m-prod').value;
+    const manualExpiry = document.getElementById('m-exp').value;
+    closeModal();
+    if (await apiPost({ action: 'updateClosed', row, prodDate, manualExpiry })) toast('Сохранено');
+  }
+
+  function openAddModal(type) {
+    const missing = type === 'open' ? state.data.missingOpen : state.data.missingClosed;
+    const allNames = [...new Set([...missing, ...state.data.catalog.map(c => c.name)])];
+    const options = allNames.map(n => `<option value="${esc(n)}"></option>`).join('');
+
+    showModal(`
+      <h2>Добавить в «${type === 'open' ? 'Вскрытые' : 'Закрытые'}»</h2>
+      <div class="field">
+        <label>Товар из справочника</label>
+        <input id="m-name" list="catalog-list" placeholder="Начните вводить название..." />
+        <datalist id="catalog-list">${options}</datalist>
+      </div>
+      ${type === 'open' ? `
+        <div class="field"><label>Дата вскрытия</label><input id="m-date" type="date" value="${todayIso()}" /></div>
+      ` : `
+        <div class="field"><label>Дата производства</label><input id="m-prod" type="date" /></div>
+        <div class="field"><label>Или «Годен до»</label><input id="m-exp" type="date" /></div>
+      `}
+      <div class="modal-actions">
+        <button class="btn-light" onclick="closeModal()">Отмена</button>
+        <button class="btn-primary" onclick="saveAddModal('${type}')">Добавить</button>
+      </div>`);
+  }
+
+  async function saveAddModal(type) {
+    const name = document.getElementById('m-name').value.trim();
+    if (!name) return toast('Выберите товар');
+    closeModal();
+    if (type === 'open') {
+      const date = document.getElementById('m-date').value;
+      if (await apiPost({ action: 'addOpen', name, date })) toast('Добавлено');
+    } else {
+      const prodDate = document.getElementById('m-prod').value;
+      const manualExpiry = document.getElementById('m-exp').value;
+      if (await apiPost({ action: 'addClosed', name, prodDate, manualExpiry })) toast('Добавлено');
+    }
+  }
+
+  function openCatalogModal(row) {
+    const item = row ? state.data.catalog.find(i => i.row === row) : { name: '', closedDays: '', openDays: '' };
+    showModal(`
+      <h2>${row ? 'Редактировать позицию' : 'Новая позиция'}</h2>
+      <div class="field"><label>Наименование</label><input id="c-name" value="${esc(item.name)}" /></div>
+      <div class="field"><label>Срок закрытый (дней)</label><input id="c-closed" type="number" value="${item.closedDays}" /></div>
+      <div class="field"><label>Срок после вскрытия (дней)</label><input id="c-open" type="number" value="${item.openDays}" /></div>
+      <div class="modal-actions">
+        <button class="btn-light" onclick="closeModal()">Отмена</button>
+        <button class="btn-primary" onclick="saveCatalogModal(${row || 'null'})">Сохранить</button>
+      </div>`);
+  }
+
+  async function saveCatalogModal(row) {
+    const name = document.getElementById('c-name').value.trim();
+    if (!name) return toast('Введите название');
+    const closedDays = document.getElementById('c-closed').value;
+    const openDays = document.getElementById('c-open').value;
+    closeModal();
+    if (await apiPost({ action: 'saveCatalog', row, name, closedDays, openDays })) toast('Справочник обновлён');
+  }
+
+  function esc(str) {
+    return String(str || '').replace(/[&<>"']/g, s => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[s]));
+  }
+
+  // Автовход, если PIN уже сохранён
+  if (state.pin) login(state.pin);
+</script>
+</body>
+</html>
