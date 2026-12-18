@@ -6,7 +6,7 @@
   <title>Учет сроков — Бар</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
-  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#2563eb" />
@@ -30,6 +30,7 @@
       --gray-text: #4b5563;
       --input-bg: #ffffff;
       --loader-bg: rgba(255,255,255,0.75);
+      --wheel-hl: rgba(37, 99, 235, 0.1);
     }
     [data-theme="dark"] {
       --bg: #0f172a;
@@ -50,6 +51,7 @@
       --gray-text: #cbd5e1;
       --input-bg: #0f172a;
       --loader-bg: rgba(15,23,42,0.78);
+      --wheel-hl: rgba(59, 130, 246, 0.18);
     }
 
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -132,13 +134,16 @@
       background: var(--card); border-radius: 14px; padding: 12px 14px;
       margin-bottom: 10px; border: 1px solid var(--border);
       box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+      transition: opacity 0.2s;
     }
     .card.urgent { border-left: 4px solid var(--danger); background: var(--card-urgent); }
     .card.warn { border-left: 4px solid var(--warn); background: var(--card-warn); }
     .card.nodate { border-left: 4px solid #64748b; }
+    .card.updated { opacity: 0.68; }
 
     .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
     .card-name { font-weight: 600; font-size: 15px; line-height: 1.3; }
+    .badges-col { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
     .badge {
       font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 8px; white-space: nowrap;
     }
@@ -146,6 +151,7 @@
     .badge-warn { background: var(--warn-bg); color: var(--warn); }
     .badge-ok { background: var(--ok-bg); color: var(--ok); }
     .badge-gray { background: var(--gray-bg); color: var(--gray-text); }
+    .badge-done { background: var(--ok-bg); color: var(--ok); font-size: 11px; padding: 2px 7px; }
 
     .card-meta { font-size: 13px; color: var(--muted); margin-top: 6px; display: flex; flex-wrap: wrap; gap: 10px; }
     .card-actions { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
@@ -182,7 +188,7 @@
     .modal {
       background: var(--card); width: 100%; max-width: 520px;
       border-radius: 18px 18px 0 0; padding: 20px 18px 28px;
-      max-height: 88vh; overflow-y: auto; border-top: 1px solid var(--border);
+      max-height: 90vh; overflow-y: auto; border-top: 1px solid var(--border);
     }
     .modal h2 { margin: 0 0 14px; font-size: 18px; }
     .field { margin-bottom: 12px; }
@@ -194,6 +200,47 @@
     }
     .modal-actions { display: flex; gap: 8px; margin-top: 16px; }
     .modal-actions button { flex: 1; padding: 12px; }
+
+    /* Катающийся календарь (барабан) */
+    .seg-tabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+      background: var(--bg); padding: 4px; border-radius: 12px; margin-bottom: 12px;
+      border: 1px solid var(--border);
+    }
+    .seg-btn {
+      background: transparent; color: var(--muted); padding: 8px 6px;
+      border-radius: 9px; font-size: 13px; font-weight: 600;
+    }
+    .seg-btn.active { background: var(--card); color: var(--primary); box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+
+    .quick-dates { display: flex; gap: 6px; margin-bottom: 10px; }
+    .quick-dates button { flex: 1; padding: 7px 8px; font-size: 12px; }
+
+    .wheel-wrap {
+      position: relative; display: grid; grid-template-columns: 1fr 1.4fr 1.1fr;
+      height: 160px; background: var(--bg); border-radius: 14px;
+      border: 1px solid var(--border); overflow: hidden; margin-bottom: 10px;
+      user-select: none;
+    }
+    .wheel-highlight {
+      position: absolute; left: 6px; right: 6px; top: 60px; height: 40px;
+      background: var(--wheel-hl); border-radius: 10px; pointer-events: none;
+      border: 1px solid rgba(59, 130, 246, 0.25);
+    }
+    .wheel-col {
+      height: 160px; overflow-y: auto; scroll-snap-type: y mandatory;
+      padding: 60px 0; scrollbar-width: none; -ms-overflow-style: none;
+      text-align: center;
+    }
+    .wheel-col::-webkit-scrollbar { display: none; }
+    .wheel-item {
+      height: 40px; line-height: 40px; scroll-snap-align: center;
+      font-size: 16px; font-weight: 600; color: var(--text); cursor: pointer;
+    }
+
+    .delete-zone {
+      margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--border);
+    }
 
     /* Индикатор загрузки, тост и Undo */
     #loader {
@@ -326,11 +373,13 @@
     tab: 'hot',
     search: '',
     filter: 'active',
+    updatedKeys: new Set(),
     data: { open: [], closed: [], catalog: [], missingOpen: [], missingClosed: [] }
   };
 
-  function todayIso() {
+  function todayIso(offsetDays = 0) {
     const d = new Date();
+    d.setDate(d.getDate() + offsetDays);
     const y = d.getFullYear();
     const m = String(d.getMonth() + 1).padStart(2, '0');
     const day = String(d.getDate()).padStart(2, '0');
@@ -341,6 +390,14 @@
     if (!iso) return '—';
     const [y, m, d] = iso.split('-');
     return `${d}.${m}.${y}`;
+  }
+
+  function markUpdated(type, name) {
+    state.updatedKeys.add(`${type}:${name}`);
+  }
+
+  function isUpdated(type, name) {
+    return state.updatedKeys.has(`${type}:${name}`);
   }
 
   function showLoader(show) {
@@ -431,6 +488,7 @@
   function logout() {
     localStorage.removeItem('bar_expiry_pin');
     state.pin = '';
+    state.updatedKeys.clear();
     document.getElementById('pin-input').value = '';
     document.getElementById('app').classList.add('hidden');
     document.getElementById('login-screen').classList.remove('hidden');
@@ -506,12 +564,16 @@
     return `<span class="badge badge-ok">${d} дн.</span>`;
   }
 
-  function cardClass(days, limitWarn) {
-    if (days === null || days === undefined) return 'card nodate';
-    const d = Math.round(days);
-    if (d <= 1) return 'card urgent';
-    if (d <= limitWarn) return 'card warn';
-    return 'card';
+  function cardClass(days, limitWarn, updated) {
+    let cls = 'card';
+    if (days === null || days === undefined) cls += ' nodate';
+    else {
+      const d = Math.round(days);
+      if (d <= 1) cls += ' urgent';
+      else if (d <= limitWarn) cls += ' warn';
+    }
+    if (updated) cls += ' updated';
+    return cls;
   }
 
   function render() {
@@ -524,17 +586,26 @@
   }
 
   function renderHot(main) {
-    const hotOpen = state.data.open.filter(i => i.daysLeft !== null && i.daysLeft <= 3);
-    const hotClosed = state.data.closed.filter(i => i.daysLeft !== null && i.daysLeft <= 30);
+    const hotOpen = state.data.open
+      .filter(i => i.daysLeft !== null && i.daysLeft <= 3)
+      .sort((a, b) => Number(isUpdated('open', a.name)) - Number(isUpdated('open', b.name)));
+
+    const hotClosed = state.data.closed
+      .filter(i => i.daysLeft !== null && i.daysLeft <= 30)
+      .sort((a, b) => Number(isUpdated('closed', a.name)) - Number(isUpdated('closed', b.name)));
 
     let html = `<div class="section-title">Вскрытые (≤ 3 дней) — ${hotOpen.length}</div>`;
     if (!hotOpen.length) html += `<div class="empty">Всё в порядке 👍</div>`;
     hotOpen.forEach(item => {
+      const upd = isUpdated('open', item.name);
       html += `
-        <div class="${cardClass(item.daysLeft, 3)}">
+        <div class="${cardClass(item.daysLeft, 3, upd)}">
           <div class="card-top">
             <div class="card-name">${esc(item.name)}</div>
-            ${daysBadge(item.daysLeft, 3)}
+            <div class="badges-col">
+              ${daysBadge(item.daysLeft, 3)}
+              ${upd ? `<span class="badge badge-done">✓ Обновлено</span>` : ''}
+            </div>
           </div>
           <div class="card-meta">
             <span>Вскрыто: ${fmtDate(item.date)}</span>
@@ -551,11 +622,15 @@
     html += `<div class="section-title">Закрытые (≤ 30 дней) — ${hotClosed.length}</div>`;
     if (!hotClosed.length) html += `<div class="empty">Нет позиций с истекающим сроком</div>`;
     hotClosed.forEach(item => {
+      const upd = isUpdated('closed', item.name);
       html += `
-        <div class="${cardClass(item.daysLeft, 30)}">
+        <div class="${cardClass(item.daysLeft, 30, upd)}">
           <div class="card-top">
             <div class="card-name">${esc(item.name)}</div>
-            ${daysBadge(item.daysLeft, 30)}
+            <div class="badges-col">
+              ${daysBadge(item.daysLeft, 30)}
+              ${upd ? `<span class="badge badge-done">✓ Обновлено</span>` : ''}
+            </div>
           </div>
           <div class="card-meta">
             <span>Произв.: ${fmtDate(item.prodDate)}</span>
@@ -616,11 +691,15 @@
 
     if (!list.length) html += `<div class="empty">Ничего не найдено</div>`;
     list.forEach(item => {
+      const upd = isUpdated('open', item.name);
       html += `
-        <div class="${cardClass(item.daysLeft, 3)}">
+        <div class="${cardClass(item.daysLeft, 3, upd)}">
           <div class="card-top">
             <div class="card-name">${esc(item.name)}</div>
-            ${daysBadge(item.daysLeft, 3)}
+            <div class="badges-col">
+              ${daysBadge(item.daysLeft, 3)}
+              ${upd ? `<span class="badge badge-done">✓ Обновлено</span>` : ''}
+            </div>
           </div>
           <div class="card-meta">
             <span>Срок: ${item.shelfLife || '—'} дн.</span>
@@ -684,11 +763,15 @@
 
     if (!list.length) html += `<div class="empty">Ничего не найдено</div>`;
     list.forEach(item => {
+      const upd = isUpdated('closed', item.name);
       html += `
-        <div class="${cardClass(item.daysLeft, 30)}">
+        <div class="${cardClass(item.daysLeft, 30, upd)}">
           <div class="card-top">
             <div class="card-name">${esc(item.name)}</div>
-            ${daysBadge(item.daysLeft, 30)}
+            <div class="badges-col">
+              ${daysBadge(item.daysLeft, 30)}
+              ${upd ? `<span class="badge badge-done">✓ Обновлено</span>` : ''}
+            </div>
           </div>
           <div class="card-meta">
             <span>Срок: ${item.shelfLife || '—'} дн.</span>
@@ -731,10 +814,64 @@
     main.innerHTML = html;
   }
 
+  // === Катающийся календарь (барабан День | Месяц | Год) ===
+  const MONTHS = ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек'];
+  const YEARS = [2024, 2025, 2026, 2027, 2028, 2029, 2030, 2031, 2032];
+
+  function buildWheelHtml(id) {
+    const daysHtml = Array.from({ length: 31 }, (_, i) =>
+      `<div class="wheel-item" onclick="scrollWheelTo('${id}-d', ${i})">${String(i + 1).padStart(2, '0')}</div>`
+    ).join('');
+    const monthsHtml = MONTHS.map((m, i) =>
+      `<div class="wheel-item" onclick="scrollWheelTo('${id}-m', ${i})">${m}</div>`
+    ).join('');
+    const yearsHtml = YEARS.map((y, i) =>
+      `<div class="wheel-item" onclick="scrollWheelTo('${id}-y', ${i})">${y}</div>`
+    ).join('');
+
+    return `
+      <div class="wheel-wrap">
+        <div class="wheel-highlight"></div>
+        <div class="wheel-col" id="${id}-d">${daysHtml}</div>
+        <div class="wheel-col" id="${id}-m">${monthsHtml}</div>
+        <div class="wheel-col" id="${id}-y">${yearsHtml}</div>
+      </div>`;
+  }
+
+  function scrollWheelTo(colId, idx, smooth = true) {
+    const el = document.getElementById(colId);
+    if (el) el.scrollTo({ top: idx * 40, behavior: smooth ? 'smooth' : 'auto' });
+  }
+
+  function setWheelDate(id, iso, smooth = false) {
+    const target = iso || todayIso();
+    const [y, m, d] = target.split('-').map(Number);
+    const yIdx = Math.max(0, YEARS.indexOf(y));
+    scrollWheelTo(`${id}-d`, Math.max(0, d - 1), smooth);
+    scrollWheelTo(`${id}-m`, Math.max(0, m - 1), smooth);
+    scrollWheelTo(`${id}-y`, yIdx, smooth);
+  }
+
+  function getWheelDate(id) {
+    const dEl = document.getElementById(`${id}-d`);
+    const mEl = document.getElementById(`${id}-m`);
+    const yEl = document.getElementById(`${id}-y`);
+    if (!dEl || !mEl || !yEl) return todayIso();
+    const dIdx = Math.min(30, Math.max(0, Math.round(dEl.scrollTop / 40)));
+    const mIdx = Math.min(11, Math.max(0, Math.round(mEl.scrollTop / 40)));
+    const yIdx = Math.min(YEARS.length - 1, Math.max(0, Math.round(yEl.scrollTop / 40)));
+    const year = YEARS[yIdx];
+    const month = mIdx + 1;
+    const maxDay = new Date(year, month, 0).getDate();
+    const day = Math.min(dIdx + 1, maxDay);
+    return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  }
+
   // === Быстрое добавление из «Нет на листе» ===
   async function quickAddOpen(name, withToday) {
     const date = withToday ? todayIso() : '';
     state.data.missingOpen = (state.data.missingOpen || []).filter(n => n !== name);
+    markUpdated('open', name);
     render();
     toast(withToday ? 'Добавлено с сегодняшней датой...' : 'Добавлено без даты...');
     await apiPost({ action: 'addOpen', name, date }, true);
@@ -742,9 +879,32 @@
 
   async function quickAddClosed(name) {
     state.data.missingClosed = (state.data.missingClosed || []).filter(n => n !== name);
+    markUpdated('closed', name);
     render();
     toast('Добавлено без даты...');
     await apiPost({ action: 'addClosed', name, prodDate: '', manualExpiry: '' }, true);
+  }
+
+  // === Полное удаление позиции с листа (только Админ) ===
+  function deleteItemFromSheet(type, row) {
+    const list = type === 'open' ? state.data.open : state.data.closed;
+    const item = list.find(i => i.row === row);
+    if (!item) return;
+    if (!confirm(`Удалить «${item.name}» с листа «${type === 'open' ? 'Учет вскрытых' : 'Учет сроков производителя'}»?`)) return;
+
+    closeModal();
+    if (type === 'open') {
+      state.data.open = state.data.open.filter(i => i.row !== row);
+      state.data.open.forEach(i => { if (i.row > row) i.row -= 1; });
+      if (!state.data.missingOpen.includes(item.name)) state.data.missingOpen.push(item.name);
+    } else {
+      state.data.closed = state.data.closed.filter(i => i.row !== row);
+      state.data.closed.forEach(i => { if (i.row > row) i.row -= 1; });
+      if (!state.data.missingClosed.includes(item.name)) state.data.missingClosed.push(item.name);
+    }
+    render();
+    toast('Позиция удалена с листа');
+    apiPost({ action: 'deleteItem', type, row }, true);
   }
 
   // === Локальный расчёт + фоновая отправка + Отмена (Undo) ===
@@ -773,6 +933,7 @@
       item.expiry = addDaysIso(newDate, item.shelfLife);
       item.daysLeft = calcDaysLeft(item.expiry);
     }
+    markUpdated('open', item.name);
     render();
   }
 
@@ -791,6 +952,7 @@
       item.expiry = '';
       item.daysLeft = null;
     }
+    markUpdated('closed', item.name);
     render();
   }
 
@@ -830,24 +992,32 @@
     }
   }
 
+  // === Модальное окно «Вскрытые» с барабаном ===
   function openEditOpenModal(row) {
     const item = state.data.open.find(i => i.row === row);
+    const isAdmin = state.role === 'admin';
     showModal(`
       <h2>${esc(item.name)}</h2>
-      <div class="field">
-        <label>Дата вскрытия</label>
-        <input id="m-date" type="date" value="${item.date || todayIso()}" />
+      <div class="quick-dates">
+        <button class="btn-light" onclick="setWheelDate('w-open', todayIso(-1), true)">Вчера</button>
+        <button class="btn-ok" onclick="setWheelDate('w-open', todayIso(0), true)">Сегодня</button>
       </div>
+      ${buildWheelHtml('w-open')}
       <div class="modal-actions">
         <button class="btn-light" onclick="closeModal()">Отмена</button>
         <button class="btn-primary" onclick="saveOpenModal(${row})">Сохранить</button>
-      </div>`);
+      </div>
+      ${isAdmin ? `
+        <div class="delete-zone">
+          <button class="btn-danger btn-full" onclick="deleteItemFromSheet('open', ${row})">🗑️ Удалить позицию с листа</button>
+        </div>` : ''}`);
+    requestAnimationFrame(() => setWheelDate('w-open', item.date || todayIso(), false));
   }
 
   function saveOpenModal(row) {
     const item = state.data.open.find(i => i.row === row);
     const prevDate = item ? item.date : '';
-    const date = document.getElementById('m-date').value;
+    const date = getWheelDate('w-open');
     closeModal();
     applyOpenLocal(row, date);
     apiPost({ action: 'updateOpen', row, date }, true);
@@ -858,27 +1028,50 @@
     });
   }
 
+  // === Модальное окно «Закрытые» с барабаном и переключателем ===
+  let closedModalState = { mode: 'prod', prodDate: '', manualExpiry: '' };
+
   function openClosedModal(row) {
     const item = state.data.closed.find(i => i.row === row);
+    const isAdmin = state.role === 'admin';
+    closedModalState = {
+      mode: item.manualExpiry ? 'exp' : 'prod',
+      prodDate: item.prodDate || '',
+      manualExpiry: item.manualExpiry || ''
+    };
     showModal(`
       <h2>${esc(item.name)}</h2>
-      <div class="field">
-        <label>Дата производства</label>
-        <input id="m-prod" type="date" value="${item.prodDate || ''}" />
+      <div class="seg-tabs">
+        <button id="seg-prod" class="seg-btn ${closedModalState.mode==='prod'?'active':''}" onclick="switchClosedMode('prod')">Дата производства</button>
+        <button id="seg-exp" class="seg-btn ${closedModalState.mode==='exp'?'active':''}" onclick="switchClosedMode('exp')">Годен до</button>
       </div>
-      <div class="field">
-        <label>Или укажите напрямую «Годен до»</label>
-        <input id="m-exp" type="date" value="${item.manualExpiry || ''}" />
-      </div>
+      ${buildWheelHtml('w-closed')}
       <div class="modal-actions">
         <button class="btn-light" onclick="closeModal()">Отмена</button>
         <button class="btn-primary" onclick="saveClosedModal(${row})">Сохранить</button>
-      </div>`);
+      </div>
+      ${isAdmin ? `
+        <div class="delete-zone">
+          <button class="btn-danger btn-full" onclick="deleteItemFromSheet('closed', ${row})">🗑️ Удалить позицию с листа</button>
+        </div>` : ''}`);
+    requestAnimationFrame(() => {
+      const initial = closedModalState.mode === 'exp' ? closedModalState.manualExpiry : closedModalState.prodDate;
+      setWheelDate('w-closed', initial || todayIso(), false);
+    });
+  }
+
+  function switchClosedMode(mode) {
+    closedModalState.mode = mode;
+    document.getElementById('seg-prod').classList.toggle('active', mode === 'prod');
+    document.getElementById('seg-exp').classList.toggle('active', mode === 'exp');
+    const initial = mode === 'exp' ? closedModalState.manualExpiry : closedModalState.prodDate;
+    setWheelDate('w-closed', initial || todayIso(), true);
   }
 
   function saveClosedModal(row) {
-    const prodDate = document.getElementById('m-prod').value;
-    const manualExpiry = document.getElementById('m-exp').value;
+    const picked = getWheelDate('w-closed');
+    const prodDate = closedModalState.mode === 'prod' ? picked : '';
+    const manualExpiry = closedModalState.mode === 'exp' ? picked : '';
     closeModal();
     applyClosedLocal(row, prodDate, manualExpiry);
     toast('Сохранено');
@@ -977,6 +1170,10 @@
 
   function esc(str) {
     return String(str || '').replace(/[&<>"']/g, s => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[s]));
+  }
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js');
   }
 
   if (state.pin) login(state.pin);
