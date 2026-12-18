@@ -1150,7 +1150,22 @@
       localItem = { row: null, name, closedDays, openDays };
       state.data.catalog.push(localItem);
     }
+// Сразу пересчитываем сроки на вкладках «Вскрытые» и «Закрытые»
+    state.data.open.filter(i => i.name === name).forEach(item => {
+      item.shelfLife = openDays ? Number(openDays) : '';
+      if (item.date && item.shelfLife) {
+        item.expiry = addDaysIso(item.date, item.shelfLife);
+        item.daysLeft = calcDaysLeft(item.expiry);
+      }
+    });
 
+    state.data.closed.filter(i => i.name === name).forEach(item => {
+      item.shelfLife = closedDays ? Number(closedDays) : '';
+      if (!item.manualExpiry && item.prodDate && item.shelfLife) {
+        item.expiry = addDaysIso(item.prodDate, item.shelfLife);
+        item.daysLeft = calcDaysLeft(item.expiry);
+      }
+    });
     render();
     toast('Справочник обновлён (сохраняется в фоне)');
 
