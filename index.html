@@ -119,6 +119,8 @@
       border: 1px solid var(--border); font-size: 13px; color: var(--muted); white-space: nowrap;
     }
     .chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .chip.chip-warn { border-color: var(--warn); color: var(--warn); background: var(--warn-bg); }
+    .chip.chip-warn.active { background: var(--warn); color: #fff; border-color: var(--warn); }
 
     .section-title {
       font-size: 13px; font-weight: 700; text-transform: uppercase;
@@ -169,6 +171,7 @@
       display: flex; align-items: center; justify-content: center; color: #fff;
     }
     .nav-badge.red { background: #dc2626; }
+    .nav-badge.warn { background: #d97706; }
     .nav-badge.gray { background: #64748b; }
 
     /* Модальное окно */
@@ -261,7 +264,10 @@
         <span>Вскрытые</span>
       </button>
       <button class="nav-btn" data-tab="closed" onclick="switchTab('closed')">
-        <span class="nav-icon-wrap"><span class="nav-icon">📦</span></span>
+        <span class="nav-icon-wrap">
+          <span class="nav-icon">📦</span>
+          <span id="badge-closed" class="nav-badge warn hidden">0</span>
+        </span>
         <span>Закрытые</span>
       </button>
       <button class="nav-btn" data-tab="catalog" onclick="switchTab('catalog')">
@@ -280,7 +286,7 @@
   <div id="toast" class="hidden"></div>
 
 <script>
- const API_URL = 'https://script.google.com/macros/s/AKfycbzciTg-yQaoKMY__srIDvn3LhkCmQm1weDvfN1BYFrD_lRRK69JwLs_PVDtV1EAVOibkw/exec';
+  const API_URL = 'https://script.google.com/macros/s/AKfycbzciTg-yQaoKMY__srIDvn3LhkCmQm1weDvfN1BYFrD_lRRK69JwLs_PVDtV1EAVOibkw/exec';
 
   // === Тема (системная по умолчанию + ручной переключатель) ===
   function applyTheme(theme) {
@@ -319,7 +325,7 @@
     role: '',
     tab: 'hot',
     search: '',
-    filter: 'all',
+    filter: 'active',
     data: { open: [], closed: [], catalog: [], missingOpen: [], missingClosed: [] }
   };
 
@@ -433,7 +439,7 @@
   function switchTab(tab) {
     state.tab = tab;
     state.search = '';
-    state.filter = 'all';
+    state.filter = 'active';
     document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
     const titles = { hot: 'Горит', open: 'Вскрытые', closed: 'Закрытые', catalog: 'Справочник' };
     document.getElementById('page-title').textContent = titles[tab];
@@ -474,18 +480,22 @@
   }
 
   function updateBadges() {
-    const hotCount =
-      state.data.open.filter(i => i.daysLeft !== null && i.daysLeft <= 3).length +
-      state.data.closed.filter(i => i.daysLeft !== null && i.daysLeft <= 30).length;
+    const hotOpenCount = state.data.open.filter(i => i.daysLeft !== null && i.daysLeft <= 3).length;
+    const hotClosedCount = state.data.closed.filter(i => i.daysLeft !== null && i.daysLeft <= 30).length;
+    const hotTotal = hotOpenCount + hotClosedCount;
     const noDateOpen = state.data.open.filter(i => !i.date).length;
 
     const bHot = document.getElementById('badge-hot');
-    bHot.textContent = hotCount;
-    bHot.classList.toggle('hidden', hotCount === 0);
+    bHot.textContent = hotTotal;
+    bHot.classList.toggle('hidden', hotTotal === 0);
 
     const bOpen = document.getElementById('badge-open');
     bOpen.textContent = noDateOpen;
     bOpen.classList.toggle('hidden', noDateOpen === 0);
+
+    const bClosed = document.getElementById('badge-closed');
+    bClosed.textContent = hotClosedCount;
+    bClosed.classList.toggle('hidden', hotClosedCount === 0);
   }
 
   function daysBadge(days, limitWarn) {
@@ -561,17 +571,47 @@
 
   function renderOpen(main) {
     const q = state.search.toLowerCase();
-    let list = state.data.open.filter(i => i.name.toLowerCase().includes(q));
-    if (state.filter === 'nodate') list = list.filter(i => !i.date);
-    if (state.filter === 'hot') list = list.filter(i => i.daysLeft !== null && i.daysLeft <= 3);
+    const activeCount = state.data.open.filter(i => i.date).length;
+    const noDateCount = state.data.open.filter(i => !i.date).length;
+    const missingList = state.data.missingOpen || [];
 
     let html = `
       <div class="filters">
+        <button class="chip ${state.filter==='active'?'active':''}" onclick="state.filter='active'; render();">Активные (${activeCount})</button>
+        <button class="chip ${state.filter==='nodate'?'active':''}" onclick="state.filter='nodate'; render();">Без даты (${noDateCount})</button>
+        <button class="chip ${missingList.length?'chip-warn':''} ${state.filter==='missing'?'active':''}" onclick="state.filter='missing'; render();">Нет на листе (${missingList.length})</button>
         <button class="chip ${state.filter==='all'?'active':''}" onclick="state.filter='all'; render();">Все (${state.data.open.length})</button>
-        <button class="chip ${state.filter==='nodate'?'active':''}" onclick="state.filter='nodate'; render();">Без даты</button>
-        <button class="chip ${state.filter==='hot'?'active':''}" onclick="state.filter='hot'; render();">Истекают</button>
-        <button class="chip" onclick="openAddModal('open')">+ Добавить из справочника</button>
+        <button class="chip" onclick="openAddModal('open')">+ Из справочника</button>
       </div>`;
+
+    if (state.filter === 'missing') {
+      const filtered = missingList.filter(name => name.toLowerCase().includes(q));
+      if (!filtered.length) html += `<div class="empty">Все позиции из справочника уже есть на листе 👍</div>`;
+      filtered.forEach(name => {
+        const cat = state.data.catalog.find(c => c.name === name);
+        const safeName = esc(name).replace(/'/g, "\\'");
+        html += `
+          <div class="card warn">
+            <div class="card-top">
+              <div class="card-name">${esc(name)}</div>
+              <span class="badge badge-warn">Нет на листе</span>
+            </div>
+            <div class="card-meta">
+              <span>Срок после вскрытия: <b>${cat && cat.openDays ? cat.openDays + ' дн.' : '—'}</b></span>
+            </div>
+            <div class="card-actions">
+              <button class="btn-ok" onclick="quickAddOpen('${safeName}', true)">+ Вскрыть сегодня</button>
+              <button class="btn-light" onclick="quickAddOpen('${safeName}', false)">+ Без даты</button>
+            </div>
+          </div>`;
+      });
+      main.innerHTML = html;
+      return;
+    }
+
+    let list = state.data.open.filter(i => i.name.toLowerCase().includes(q));
+    if (state.filter === 'active') list = list.filter(i => i.date);
+    if (state.filter === 'nodate') list = list.filter(i => !i.date);
 
     if (!list.length) html += `<div class="empty">Ничего не найдено</div>`;
     list.forEach(item => {
@@ -599,17 +639,47 @@
 
   function renderClosed(main) {
     const q = state.search.toLowerCase();
-    let list = state.data.closed.filter(i => i.name.toLowerCase().includes(q));
-    if (state.filter === 'nodate') list = list.filter(i => !i.prodDate && !i.manualExpiry);
-    if (state.filter === 'hot') list = list.filter(i => i.daysLeft !== null && i.daysLeft <= 30);
+    const activeCount = state.data.closed.filter(i => i.prodDate || i.manualExpiry).length;
+    const noDateCount = state.data.closed.filter(i => !i.prodDate && !i.manualExpiry).length;
+    const missingList = state.data.missingClosed || [];
 
     let html = `
       <div class="filters">
+        <button class="chip ${state.filter==='active'?'active':''}" onclick="state.filter='active'; render();">Активные (${activeCount})</button>
+        <button class="chip ${state.filter==='nodate'?'active':''}" onclick="state.filter='nodate'; render();">Без даты (${noDateCount})</button>
+        <button class="chip ${missingList.length?'chip-warn':''} ${state.filter==='missing'?'active':''}" onclick="state.filter='missing'; render();">Нет на листе (${missingList.length})</button>
         <button class="chip ${state.filter==='all'?'active':''}" onclick="state.filter='all'; render();">Все (${state.data.closed.length})</button>
-        <button class="chip ${state.filter==='nodate'?'active':''}" onclick="state.filter='nodate'; render();">Без даты</button>
-        <button class="chip ${state.filter==='hot'?'active':''}" onclick="state.filter='hot'; render();">≤ 30 дней</button>
-        <button class="chip" onclick="openAddModal('closed')">+ Добавить из справочника</button>
+        <button class="chip" onclick="openAddModal('closed')">+ Из справочника</button>
       </div>`;
+
+    if (state.filter === 'missing') {
+      const filtered = missingList.filter(name => name.toLowerCase().includes(q));
+      if (!filtered.length) html += `<div class="empty">Все позиции из справочника уже есть на листе 👍</div>`;
+      filtered.forEach(name => {
+        const cat = state.data.catalog.find(c => c.name === name);
+        const safeName = esc(name).replace(/'/g, "\\'");
+        html += `
+          <div class="card warn">
+            <div class="card-top">
+              <div class="card-name">${esc(name)}</div>
+              <span class="badge badge-warn">Нет на листе</span>
+            </div>
+            <div class="card-meta">
+              <span>Срок закрытый: <b>${cat && cat.closedDays ? cat.closedDays + ' дн.' : '—'}</b></span>
+            </div>
+            <div class="card-actions">
+              <button class="btn-primary" onclick="openAddModal('closed', '${safeName}')">+ Указать дату</button>
+              <button class="btn-light" onclick="quickAddClosed('${safeName}')">+ Без даты</button>
+            </div>
+          </div>`;
+      });
+      main.innerHTML = html;
+      return;
+    }
+
+    let list = state.data.closed.filter(i => i.name.toLowerCase().includes(q));
+    if (state.filter === 'active') list = list.filter(i => i.prodDate || i.manualExpiry);
+    if (state.filter === 'nodate') list = list.filter(i => !i.prodDate && !i.manualExpiry);
 
     if (!list.length) html += `<div class="empty">Ничего не найдено</div>`;
     list.forEach(item => {
@@ -658,6 +728,22 @@
     });
 
     main.innerHTML = html;
+  }
+
+  // === Быстрое добавление из «Нет на листе» ===
+  async function quickAddOpen(name, withToday) {
+    const date = withToday ? todayIso() : '';
+    state.data.missingOpen = (state.data.missingOpen || []).filter(n => n !== name);
+    render();
+    toast(withToday ? 'Добавлено с сегодняшней датой...' : 'Добавлено без даты...');
+    await apiPost({ action: 'addOpen', name, date }, true);
+  }
+
+  async function quickAddClosed(name) {
+    state.data.missingClosed = (state.data.missingClosed || []).filter(n => n !== name);
+    render();
+    toast('Добавлено без даты...');
+    await apiPost({ action: 'addClosed', name, prodDate: '', manualExpiry: '' }, true);
   }
 
   // === Локальный расчёт + фоновая отправка + Отмена (Undo) ===
@@ -798,7 +884,7 @@
     apiPost({ action: 'updateClosed', row, prodDate, manualExpiry }, true);
   }
 
-  function openAddModal(type) {
+  function openAddModal(type, prefillName = '') {
     const missing = type === 'open' ? state.data.missingOpen : state.data.missingClosed;
     const allNames = [...new Set([...missing, ...state.data.catalog.map(c => c.name)])];
     const options = allNames.map(n => `<option value="${esc(n)}"></option>`).join('');
@@ -807,7 +893,7 @@
       <h2>Добавить в «${type === 'open' ? 'Вскрытые' : 'Закрытые'}»</h2>
       <div class="field">
         <label>Товар из справочника</label>
-        <input id="m-name" list="catalog-list" placeholder="Начните вводить название..." />
+        <input id="m-name" list="catalog-list" value="${esc(prefillName)}" placeholder="Начните вводить название..." />
         <datalist id="catalog-list">${options}</datalist>
       </div>
       ${type === 'open' ? `
@@ -828,11 +914,13 @@
     closeModal();
     if (type === 'open') {
       const date = document.getElementById('m-date').value;
-      if (await apiPost({ action: 'addOpen', name, date }, false)) toast('Добавлено');
+      toast('Добавляется...');
+      if (await apiPost({ action: 'addOpen', name, date }, true)) toast('Добавлено');
     } else {
       const prodDate = document.getElementById('m-prod').value;
       const manualExpiry = document.getElementById('m-exp').value;
-      if (await apiPost({ action: 'addClosed', name, prodDate, manualExpiry }, false)) toast('Добавлено');
+      toast('Добавляется...');
+      if (await apiPost({ action: 'addClosed', name, prodDate, manualExpiry }, true)) toast('Добавлено');
     }
   }
 
