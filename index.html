@@ -4,10 +4,18 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Учет сроков — Бар</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#2563eb" />
   <style>
     :root {
       --bg: #f4f5f7;
       --card: #ffffff;
+      --card-urgent: #fffafa;
+      --card-warn: #fffdf5;
       --text: #1c1e21;
       --muted: #65676b;
       --border: #e4e6eb;
@@ -18,11 +26,37 @@
       --warn-bg: #fffbeb;
       --ok: #16a34a;
       --ok-bg: #f0fdf4;
+      --gray-bg: #f3f4f6;
+      --gray-text: #4b5563;
+      --input-bg: #ffffff;
+      --loader-bg: rgba(255,255,255,0.75);
     }
+    [data-theme="dark"] {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-urgent: #2a161b;
+      --card-warn: #2a2215;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --border: #334155;
+      --primary: #3b82f6;
+      --danger: #f87171;
+      --danger-bg: rgba(220, 38, 38, 0.2);
+      --warn: #fbbf24;
+      --warn-bg: rgba(217, 119, 6, 0.2);
+      --ok: #4ade80;
+      --ok-bg: rgba(22, 163, 74, 0.2);
+      --gray-bg: #334155;
+      --gray-text: #cbd5e1;
+      --input-bg: #0f172a;
+      --loader-bg: rgba(15,23,42,0.78);
+    }
+
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
       margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg); color: var(--text); padding-bottom: 76px;
+      background: var(--bg); color: var(--text); padding-bottom: 82px;
+      transition: background 0.2s, color 0.2s;
     }
     .hidden { display: none !important; }
 
@@ -33,37 +67,39 @@
     }
     .login-box {
       background: var(--card); padding: 28px 24px; border-radius: 16px;
-      width: 100%; max-width: 340px; box-shadow: 0 4px 20px rgba(0,0,0,0.06);
-      text-align: center;
+      width: 100%; max-width: 340px; box-shadow: 0 4px 20px rgba(0,0,0,0.12);
+      text-align: center; border: 1px solid var(--border);
     }
     .login-box h1 { margin: 0 0 8px; font-size: 22px; }
     .login-box p { margin: 0 0 20px; color: var(--muted); font-size: 14px; }
     .pin-input {
       width: 100%; font-size: 24px; text-align: center; letter-spacing: 8px;
       padding: 12px; border: 2px solid var(--border); border-radius: 12px;
-      margin-bottom: 14px; outline: none;
+      margin-bottom: 14px; outline: none; background: var(--input-bg); color: var(--text);
+      -webkit-text-security: disc;
     }
     .pin-input:focus { border-color: var(--primary); }
 
     /* Шапка */
     header {
       position: sticky; top: 0; z-index: 20; background: var(--card);
-      border-bottom: 1px solid var(--border); padding: 12px 14px;
+      border-bottom: 1px solid var(--border); padding: 10px 14px;
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
     }
     .header-title { font-weight: 700; font-size: 17px; display: flex; align-items: center; gap: 6px; }
     .role-badge {
       font-size: 11px; padding: 2px 7px; border-radius: 99px;
-      background: #eff6ff; color: var(--primary); font-weight: 600;
+      background: rgba(37, 99, 235, 0.15); color: var(--primary); font-weight: 600;
     }
-    .header-actions { display: flex; gap: 6px; }
+    .header-actions { display: flex; gap: 6px; align-items: center; }
 
     /* Кнопки */
     button {
       border: none; border-radius: 10px; font-weight: 600; cursor: pointer;
-      font-size: 13px; padding: 9px 12px; transition: opacity 0.15s;
+      font-size: 13px; padding: 9px 11px; transition: opacity 0.15s;
     }
     button:active { opacity: 0.7; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-light { background: var(--bg); color: var(--text); border: 1px solid var(--border); }
     .btn-danger { background: var(--danger-bg); color: var(--danger); }
@@ -74,7 +110,7 @@
     main { padding: 12px 14px; max-width: 720px; margin: 0 auto; }
     .search-bar {
       width: 100%; padding: 11px 14px; border-radius: 12px;
-      border: 1px solid var(--border); background: var(--card);
+      border: 1px solid var(--border); background: var(--card); color: var(--text);
       font-size: 15px; outline: none;
     }
     .filters { display: flex; gap: 6px; margin-bottom: 12px; overflow-x: auto; padding-bottom: 2px; }
@@ -93,11 +129,11 @@
     .card {
       background: var(--card); border-radius: 14px; padding: 12px 14px;
       margin-bottom: 10px; border: 1px solid var(--border);
-      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
     }
-    .card.urgent { border-left: 4px solid var(--danger); background: #fffafa; }
-    .card.warn { border-left: 4px solid var(--warn); background: #fffdf5; }
-    .card.nodate { border-left: 4px solid #9ca3af; }
+    .card.urgent { border-left: 4px solid var(--danger); background: var(--card-urgent); }
+    .card.warn { border-left: 4px solid var(--warn); background: var(--card-warn); }
+    .card.nodate { border-left: 4px solid #64748b; }
 
     .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
     .card-name { font-weight: 600; font-size: 15px; line-height: 1.3; }
@@ -107,55 +143,70 @@
     .badge-danger { background: var(--danger-bg); color: var(--danger); }
     .badge-warn { background: var(--warn-bg); color: var(--warn); }
     .badge-ok { background: var(--ok-bg); color: var(--ok); }
-    .badge-gray { background: #f3f4f6; color: #4b5563; }
+    .badge-gray { background: var(--gray-bg); color: var(--gray-text); }
 
     .card-meta { font-size: 13px; color: var(--muted); margin-top: 6px; display: flex; flex-wrap: wrap; gap: 10px; }
     .card-actions { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
     .card-actions button { flex: 1; min-width: 90px; }
 
-    /* Нижняя навигация */
+    /* Нижняя навигация и счётчики */
     nav {
       position: fixed; bottom: 0; left: 0; right: 0; z-index: 20;
       background: var(--card); border-top: 1px solid var(--border);
       display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px 4px 10px;
     }
     .nav-btn {
-      background: none; color: var(--muted); display: flex; flex-direction: column;
+      position: relative; background: none; color: var(--muted); display: flex; flex-direction: column;
       align-items: center; gap: 3px; font-size: 11px; padding: 4px; border-radius: 8px;
     }
     .nav-btn.active { color: var(--primary); }
+    .nav-icon-wrap { position: relative; display: inline-flex; }
     .nav-icon { font-size: 19px; line-height: 1; }
+    .nav-badge {
+      position: absolute; top: -5px; right: -12px;
+      min-width: 17px; height: 17px; padding: 0 4px;
+      border-radius: 99px; font-size: 10px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center; color: #fff;
+    }
+    .nav-badge.red { background: #dc2626; }
+    .nav-badge.gray { background: #64748b; }
 
     /* Модальное окно */
     .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 50;
+      position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 50;
       display: flex; align-items: flex-end; justify-content: center;
     }
     .modal {
       background: var(--card); width: 100%; max-width: 520px;
       border-radius: 18px 18px 0 0; padding: 20px 18px 28px;
-      max-height: 88vh; overflow-y: auto;
+      max-height: 88vh; overflow-y: auto; border-top: 1px solid var(--border);
     }
     .modal h2 { margin: 0 0 14px; font-size: 18px; }
     .field { margin-bottom: 12px; }
     .field label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 5px; }
     .field input, .field select {
       width: 100%; padding: 11px; border-radius: 10px;
-      border: 1px solid var(--border); font-size: 15px; background: #fff;
+      border: 1px solid var(--border); font-size: 15px;
+      background: var(--input-bg); color: var(--text);
     }
     .modal-actions { display: flex; gap: 8px; margin-top: 16px; }
     .modal-actions button { flex: 1; padding: 12px; }
 
-    /* Индикатор загрузки и тосты */
+    /* Индикатор загрузки, тост и Undo */
     #loader {
-      position: fixed; inset: 0; background: rgba(255,255,255,0.75); z-index: 100;
+      position: fixed; inset: 0; background: var(--loader-bg); z-index: 100;
       display: flex; align-items: center; justify-content: center; font-weight: 600;
     }
     #toast {
-      position: fixed; top: 64px; left: 50%; transform: translateX(-50%);
-      background: #1f2937; color: #fff; padding: 10px 16px; border-radius: 10px;
-      font-size: 13px; z-index: 90; box-shadow: 0 4px 12px rgba(0,0,0,0.2);
-      white-space: nowrap;
+      position: fixed; bottom: 78px; left: 50%; transform: translateX(-50%);
+      background: #1e293b; color: #fff; padding: 10px 14px; border-radius: 12px;
+      font-size: 13px; z-index: 90; box-shadow: 0 6px 18px rgba(0,0,0,0.3);
+      display: flex; align-items: center; gap: 12px; max-width: 92vw;
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    .undo-btn {
+      background: #3b82f6; color: #fff; padding: 5px 10px;
+      border-radius: 8px; font-size: 12px; font-weight: 700; white-space: nowrap;
     }
     .empty { text-align: center; color: var(--muted); padding: 28px 12px; font-size: 14px; }
   </style>
@@ -167,8 +218,8 @@
     <div class="login-box">
       <h1>Учет сроков</h1>
       <p>Введите PIN-код для доступа к таблице</p>
-      <input id="pin-input" class="pin-input" type="tel" inputmode="numeric" maxlength="8" placeholder="••••"
-       autocomplete="off" style="-webkit-text-security: disc;" onfocus="this.value=''" />
+      <input id="pin-input" class="pin-input" type="tel" inputmode="numeric" maxlength="8"
+             placeholder="••••" autocomplete="off" onfocus="this.value=''" />
       <button class="btn-primary btn-full" onclick="login()">Войти</button>
       <p id="login-error" style="color:var(--danger); margin-top:12px; margin-bottom:0;" class="hidden"></p>
     </div>
@@ -182,7 +233,8 @@
         <span id="role-badge" class="role-badge">Бар</span>
       </div>
       <div class="header-actions">
-       <button class="btn-light" onclick="syncNow(this)" title="Сортировать и отправить в календарь">🔄 В календарь</button>
+        <button id="theme-btn" class="btn-light" onclick="toggleTheme()" title="Сменить тему">🌙</button>
+        <button class="btn-light" onclick="syncNow(this)" title="Сортировать и отправить в календарь">🔄 В календарь</button>
         <button class="btn-light" onclick="logout()" title="Выйти">Выход</button>
       </div>
     </header>
@@ -195,16 +247,26 @@
 
     <nav>
       <button class="nav-btn active" data-tab="hot" onclick="switchTab('hot')">
-        <span class="nav-icon">🔥</span><span>Горит</span>
+        <span class="nav-icon-wrap">
+          <span class="nav-icon">🔥</span>
+          <span id="badge-hot" class="nav-badge red hidden">0</span>
+        </span>
+        <span>Горит</span>
       </button>
       <button class="nav-btn" data-tab="open" onclick="switchTab('open')">
-        <span class="nav-icon">🍷</span><span>Вскрытые</span>
+        <span class="nav-icon-wrap">
+          <span class="nav-icon">🍷</span>
+          <span id="badge-open" class="nav-badge gray hidden">0</span>
+        </span>
+        <span>Вскрытые</span>
       </button>
       <button class="nav-btn" data-tab="closed" onclick="switchTab('closed')">
-        <span class="nav-icon">📦</span><span>Закрытые</span>
+        <span class="nav-icon-wrap"><span class="nav-icon">📦</span></span>
+        <span>Закрытые</span>
       </button>
       <button class="nav-btn" data-tab="catalog" onclick="switchTab('catalog')">
-        <span class="nav-icon">📖</span><span>Справочник</span>
+        <span class="nav-icon-wrap"><span class="nav-icon">📖</span></span>
+        <span>Справочник</span>
       </button>
     </nav>
   </div>
@@ -219,6 +281,38 @@
 
 <script>
   const API_URL = 'https://script.google.com/macros/s/AKfycbzsiLVQ-z5ocwvASf7RRLfXVKbENNK4M6p02Ie48wnRnHYW7HCmnjOIq7DUtcwMP5yUPQ/exec';
+
+  // === Тема (системная по умолчанию + ручной переключатель) ===
+  function applyTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    const btn = document.getElementById('theme-btn');
+    if (btn) btn.textContent = theme === 'dark' ? '☀️' : '🌙';
+  }
+
+  function initTheme() {
+    const saved = localStorage.getItem('bar_expiry_theme');
+    if (saved) {
+      applyTheme(saved);
+    } else {
+      const sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      applyTheme(sysDark ? 'dark' : 'light');
+    }
+    if (window.matchMedia) {
+      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => {
+        if (!localStorage.getItem('bar_expiry_theme')) {
+          applyTheme(e.matches ? 'dark' : 'light');
+        }
+      });
+    }
+  }
+
+  function toggleTheme() {
+    const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+    const next = current === 'dark' ? 'light' : 'dark';
+    localStorage.setItem('bar_expiry_theme', next);
+    applyTheme(next);
+  }
+  initTheme();
 
   let state = {
     pin: localStorage.getItem('bar_expiry_pin') || '',
@@ -248,12 +342,26 @@
   }
 
   let toastTimer = null;
-  function toast(msg) {
+  let pendingUndo = null;
+  function toast(msg, undoFn = null) {
     const el = document.getElementById('toast');
-    el.textContent = msg;
+    pendingUndo = undoFn;
+    el.innerHTML = `<span>${esc(msg)}</span>` + (undoFn ? `<button class="undo-btn" onclick="triggerUndo()">Отменить</button>` : '');
     el.classList.remove('hidden');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+    toastTimer = setTimeout(() => {
+      el.classList.add('hidden');
+      pendingUndo = null;
+    }, undoFn ? 5000 : 2500);
+  }
+
+  function triggerUndo() {
+    if (pendingUndo) {
+      const fn = pendingUndo;
+      pendingUndo = null;
+      document.getElementById('toast').classList.add('hidden');
+      fn();
+    }
   }
 
   async function apiGet(pin) {
@@ -350,9 +458,9 @@
   async function syncNow(btn) {
     if (btn) {
       btn.disabled = true;
-      btn.textContent = '⏳ Синхронизация...';
+      btn.textContent = '⏳ Синхр...';
     }
-    toast('Синхронизация запущена в фоне...');
+    toast('Сортировка и отправка в календарь...');
     try {
       if (await apiPost({ action: 'syncNow' }, true)) {
         toast('Отсортировано и отправлено в календарь');
@@ -363,6 +471,21 @@
         btn.textContent = '🔄 В календарь';
       }
     }
+  }
+
+  function updateBadges() {
+    const hotCount =
+      state.data.open.filter(i => i.daysLeft !== null && i.daysLeft <= 3).length +
+      state.data.closed.filter(i => i.daysLeft !== null && i.daysLeft <= 30).length;
+    const noDateOpen = state.data.open.filter(i => !i.date).length;
+
+    const bHot = document.getElementById('badge-hot');
+    bHot.textContent = hotCount;
+    bHot.classList.toggle('hidden', hotCount === 0);
+
+    const bOpen = document.getElementById('badge-open');
+    bOpen.textContent = noDateOpen;
+    bOpen.classList.toggle('hidden', noDateOpen === 0);
   }
 
   function daysBadge(days, limitWarn) {
@@ -382,6 +505,7 @@
   }
 
   function render() {
+    updateBadges();
     const main = document.getElementById('main-content');
     if (state.tab === 'hot') renderHot(main);
     else if (state.tab === 'open') renderOpen(main);
@@ -536,7 +660,7 @@
     main.innerHTML = html;
   }
 
-  // === Локальный расчёт + фоновая отправка ===
+  // === Локальный расчёт + фоновая отправка + Отмена (Undo) ===
   function calcDaysLeft(expiryIso) {
     if (!expiryIso) return null;
     const exp = new Date(expiryIso + 'T00:00:00');
@@ -584,16 +708,28 @@
   }
 
   function setOpenToday(row) {
+    const item = state.data.open.find(i => i.row === row);
+    const prevDate = item ? item.date : '';
     const date = todayIso();
     applyOpenLocal(row, date);
-    toast('Обновлено (сохраняется в фоне)');
     apiPost({ action: 'updateOpen', row, date }, true);
+    toast('Дата вскрытия обновлена', () => {
+      applyOpenLocal(row, prevDate);
+      apiPost({ action: 'updateOpen', row, date: prevDate }, true);
+      toast('Действие отменено');
+    });
   }
 
   function clearOpenDate(row) {
+    const item = state.data.open.find(i => i.row === row);
+    const prevDate = item ? item.date : '';
     applyOpenLocal(row, '');
-    toast('Дата очищена (сохраняется в фоне)');
     apiPost({ action: 'updateOpen', row, date: '' }, true);
+    toast('Дата очищена', () => {
+      applyOpenLocal(row, prevDate);
+      apiPost({ action: 'updateOpen', row, date: prevDate }, true);
+      toast('Дата восстановлена');
+    });
   }
 
   function showModal(html) {
@@ -622,11 +758,17 @@
   }
 
   function saveOpenModal(row) {
+    const item = state.data.open.find(i => i.row === row);
+    const prevDate = item ? item.date : '';
     const date = document.getElementById('m-date').value;
     closeModal();
     applyOpenLocal(row, date);
-    toast('Сохранено');
     apiPost({ action: 'updateOpen', row, date }, true);
+    toast('Сохранено', () => {
+      applyOpenLocal(row, prevDate);
+      apiPost({ action: 'updateOpen', row, date: prevDate }, true);
+      toast('Действие отменено');
+    });
   }
 
   function openClosedModal(row) {
