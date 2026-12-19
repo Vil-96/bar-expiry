@@ -95,6 +95,22 @@
     }
     .header-actions { display: flex; gap: 6px; align-items: center; }
 
+    /* Плашка статуса очереди */
+    #queue-banner {
+      position: sticky; top: 53px; z-index: 19;
+      padding: 9px 14px; font-size: 13px; font-weight: 600;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      border-bottom: 1px solid var(--border); cursor: pointer;
+    }
+    #queue-banner.syncing { background: #eff6ff; color: #1d4ed8; }
+    #queue-banner.error { background: var(--warn-bg); color: var(--warn); }
+    [data-theme="dark"] #queue-banner.syncing { background: #1e3a5f; color: #93c5fd; }
+    .queue-banner-btn {
+      font-size: 12px; padding: 4px 10px; border-radius: 8px;
+      background: rgba(0,0,0,0.08); color: inherit; white-space: nowrap;
+    }
+    [data-theme="dark"] .queue-banner-btn { background: rgba(255,255,255,0.12); }
+
     /* Кнопки */
     button {
       border: none; border-radius: 10px; font-weight: 600; cursor: pointer;
@@ -152,10 +168,13 @@
     .badge-ok { background: var(--ok-bg); color: var(--ok); }
     .badge-gray { background: var(--gray-bg); color: var(--gray-text); }
     .badge-done { background: var(--ok-bg); color: var(--ok); font-size: 11px; padding: 2px 7px; }
+    .badge-pending { background: var(--warn-bg); color: var(--warn); font-size: 11px; padding: 2px 7px; }
 
     .card-meta { font-size: 13px; color: var(--muted); margin-top: 6px; display: flex; flex-wrap: wrap; gap: 10px; }
     .card-actions { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
-    .card-actions button { flex: 1; min-width: 90px; }
+    .card-actions button { flex: 1; min-width: 72px; }
+    .card-actions.hot-row { flex-wrap: nowrap; }
+    .card-actions.hot-row button { min-width: 0; padding: 9px 6px; font-size: 12.5px; }
 
     /* Нижняя навигация и счётчики */
     nav {
@@ -200,6 +219,15 @@
     }
     .modal-actions { display: flex; gap: 8px; margin-top: 16px; }
     .modal-actions button { flex: 1; padding: 12px; }
+
+    /* Очередь в модальном окне */
+    .queue-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 12px; border-radius: 12px; background: var(--bg);
+      border: 1px solid var(--border); margin-bottom: 8px;
+    }
+    .queue-item-title { font-weight: 600; font-size: 14px; }
+    .queue-item-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
 
     /* Катающийся календарь (барабан) */
     .seg-tabs {
@@ -289,6 +317,12 @@
       </div>
     </header>
 
+    <!-- Плашка статуса офлайн-очереди -->
+    <div id="queue-banner" class="hidden" onclick="openQueueModal()">
+      <span id="queue-banner-text">⏳ Отправляется...</span>
+      <span class="queue-banner-btn">Список</span>
+    </div>
+
     <div id="search-wrap" class="hidden" style="padding: 12px 14px 0; max-width: 720px; margin: 0 auto;">
       <input id="global-search" class="search-bar" oninput="state.search=this.value; render();" />
     </div>
@@ -335,6 +369,11 @@
 <script>
   const API_URL = 'https://script.google.com/macros/s/AKfycbzciTg-yQaoKMY__srIDvn3LhkCmQm1weDvfN1BYFrD_lRRK69JwLs_PVDtV1EAVOibkw/exec';
 
+  const LS_PIN = 'bar_expiry_pin';
+  const LS_CACHE = 'bar_expiry_cache_v1';
+  const LS_QUEUE = 'bar_expiry_queue_v1';
+  const LS_UPDATED = 'bar_expiry_updated_v1';
+
   // === Тема (системная по умолчанию + ручной переключатель) ===
   function applyTheme(theme) {
     document.documentElement.setAttribute('data-theme', theme);
@@ -367,16 +406,6 @@
   }
   initTheme();
 
-  let state = {
-    pin: localStorage.getItem('bar_expiry_pin') || '',
-    role: '',
-    tab: 'hot',
-    search: '',
-    filter: 'active',
-    updatedKeys: new Set(),
-    data: { open: [], closed: [], catalog: [], missingOpen: [], missingClosed: [] }
-  };
-
   function todayIso(offsetDays = 0) {
     const d = new Date();
     d.setDate(d.getDate() + offsetDays);
@@ -386,18 +415,95 @@
     return `${y}-${m}-${day}`;
   }
 
+  function nowTimeStr() {
+    const d = new Date();
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
+
   function fmtDate(iso) {
     if (!iso) return '—';
     const [y, m, d] = iso.split('-');
     return `${d}.${m}.${y}`;
   }
 
+  // === Загрузка сохранённого состояния из localStorage ===
+  function loadUpdatedKeys() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(LS_UPDATED) || '{}');
+      if (raw.date === todayIso() && Array.isArray(raw.keys)) {
+        return new Set(raw.keys);
+      }
+    } catch (e) {}
+    return new Set();
+  }
+
+  function saveUpdatedKeys() {
+    try {
+      localStorage.setItem(LS_UPDATED, JSON.stringify({
+        date: todayIso(),
+        keys: Array.from(state.updatedKeys)
+      }));
+    } catch (e) {}
+  }
+
+  function loadQueue() {
+    try {
+      const q = JSON.parse(localStorage.getItem(LS_QUEUE) || '[]');
+      return Array.isArray(q) ? q : [];
+    } catch (e) { return []; }
+  }
+
+  function saveQueue() {
+    try {
+      localStorage.setItem(LS_QUEUE, JSON.stringify(state.queue));
+    } catch (e) {}
+    updateQueueBanner();
+  }
+
+  function saveCache() {
+    try {
+      localStorage.setItem(LS_CACHE, JSON.stringify({
+        pin: state.pin,
+        role: state.role,
+        data: state.data,
+        savedAt: Date.now()
+      }));
+    } catch (e) {}
+  }
+
+  function loadCache(pin) {
+    try {
+      const c = JSON.parse(localStorage.getItem(LS_CACHE) || 'null');
+      if (c && c.pin === pin && c.data) return c;
+    } catch (e) {}
+    return null;
+  }
+
+  let state = {
+    pin: localStorage.getItem(LS_PIN) || '',
+    role: '',
+    tab: 'hot',
+    search: '',
+    filter: 'active',
+    updatedKeys: loadUpdatedKeys(),
+    queue: loadQueue(),
+    queueError: false,
+    isFlushing: false,
+    data: { open: [], closed: [], catalog: [], missingOpen: [], missingClosed: [] }
+  };
+
   function markUpdated(type, name) {
     state.updatedKeys.add(`${type}:${name}`);
+    saveUpdatedKeys();
   }
 
   function isUpdated(type, name) {
     return state.updatedKeys.has(`${type}:${name}`);
+  }
+
+  function isPending(type, name) {
+    const key = `${type}:${name}`;
+    return state.queue.some(q => q.itemKey === key);
   }
 
   function showLoader(show) {
@@ -427,6 +533,143 @@
     }
   }
 
+  // === Офлайн-очередь и отправка в фоне ===
+  function updateQueueBanner() {
+    const banner = document.getElementById('queue-banner');
+    const text = document.getElementById('queue-banner-text');
+    if (!banner) return;
+    const count = state.queue.length;
+    if (count === 0) {
+      banner.classList.add('hidden');
+      return;
+    }
+    banner.classList.remove('hidden');
+    const isErr = state.queueError || !navigator.onLine;
+    banner.className = isErr ? 'error' : 'syncing';
+    text.textContent = isErr
+      ? `⚠️ Не отправлено: ${count} изм. (нет сети)`
+      : `⏳ Отправляется в таблицу: ${count} изм.`;
+  }
+
+  function enqueueAction(payload, title, subtitle, itemKey = '') {
+    state.queue.push({
+      id: Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      payload,
+      title,
+      subtitle,
+      itemKey,
+      time: nowTimeStr()
+    });
+    state.queueError = false;
+    saveCache();
+    saveQueue();
+    render();
+    processQueue();
+  }
+
+  async function processQueue() {
+    if (state.isFlushing || state.queue.length === 0 || !state.pin) return;
+    if (!navigator.onLine) {
+      state.queueError = true;
+      updateQueueBanner();
+      return;
+    }
+
+    state.isFlushing = true;
+    state.queueError = false;
+    updateQueueBanner();
+
+    try {
+      while (state.queue.length > 0) {
+        const job = state.queue[0];
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ ...job.payload, pin: state.pin })
+        });
+        const json = await res.json();
+        if (!json.ok) throw new Error(json.error || 'Ошибка сервера');
+
+        if (json.data) {
+          state.data = json.data;
+        }
+        if (job.payload.action === 'saveCatalog' && !job.payload.row && json.savedRow) {
+          const cat = state.data.catalog.find(c => c.name === job.payload.name && !c.row);
+          if (cat) cat.row = json.savedRow;
+        }
+
+        state.queue.shift();
+        saveCache();
+        saveQueue();
+        render();
+      }
+    } catch (err) {
+      state.queueError = true;
+      updateQueueBanner();
+    } finally {
+      state.isFlushing = false;
+      updateQueueBanner();
+    }
+  }
+
+  function openQueueModal() {
+    if (state.queue.length === 0) {
+      closeModal();
+      return;
+    }
+    let itemsHtml = state.queue.map(q => `
+      <div class="queue-item">
+        <div>
+          <div class="queue-item-title">${esc(q.title)}</div>
+          <div class="queue-item-sub">${esc(q.subtitle)} • ${q.time}</div>
+        </div>
+        <button class="btn-danger" style="padding:6px 10px;" onclick="removeQueueItem('${q.id}')" title="Убрать из очереди">✕</button>
+      </div>
+    `).join('');
+
+    showModal(`
+      <h2>Очередь отправки (${state.queue.length})</h2>
+      <p style="font-size:13px; color:var(--muted); margin-top:0;">
+        Эти изменения сохранены на устройстве и автоматически уйдут в таблицу, как только появится стабильный интернет.
+      </p>
+      ${itemsHtml}
+      <div class="modal-actions">
+        <button class="btn-light" onclick="closeModal()">Закрыть</button>
+        <button class="btn-primary" onclick="retryQueueNow()">🔄 Повторить</button>
+      </div>
+    `);
+  }
+
+  function removeQueueItem(id) {
+    state.queue = state.queue.filter(q => q.id !== id);
+    saveQueue();
+    render();
+    if (state.queue.length === 0) closeModal();
+    else openQueueModal();
+  }
+
+  function retryQueueNow() {
+    closeModal();
+    toast('Повторяем отправку...');
+    processQueue();
+  }
+
+  // Автоматическая доотправка при возврате в приложение или появлении сети
+  window.addEventListener('online', () => {
+    if (state.queue.length > 0) {
+      toast('Сеть появилась — отправляем изменения...');
+      processQueue();
+    }
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && state.pin) {
+      if (state.queue.length > 0) {
+        processQueue();
+      }
+    }
+  });
+
   async function apiGet(pin) {
     const res = await fetch(`${API_URL}?pin=${encodeURIComponent(pin)}`);
     return await res.json();
@@ -444,11 +687,12 @@
       if (!json.ok) throw new Error(json.error || 'Ошибка сервера');
       if (json.data) {
         state.data = json.data;
+        saveCache();
         render();
       }
       return true;
     } catch (err) {
-      toast('Ошибка сохранения: ' + err.message);
+      toast('Ошибка: ' + err.message);
       return false;
     } finally {
       if (!silent) showLoader(false);
@@ -460,22 +704,56 @@
     if (!pin) return;
     const errEl = document.getElementById('login-error');
     errEl.classList.add('hidden');
+
+    // Если есть локальный кэш для этого PIN — открываем мгновенно
+    const cached = loadCache(pin);
+    if (cached) {
+      state.pin = pin;
+      state.role = cached.role;
+      state.data = cached.data;
+      localStorage.setItem(LS_PIN, pin);
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('app').classList.remove('hidden');
+      document.getElementById('role-badge').textContent = state.role === 'admin' ? 'Админ' : 'Бар';
+      updateQueueBanner();
+      render();
+
+      // Если есть неотправленные — сначала доотправляем их, иначе тихо обновляем данные с сервера
+      if (state.queue.length > 0) {
+        processQueue();
+      } else if (navigator.onLine) {
+        apiGet(pin).then(json => {
+          if (json && json.ok && state.queue.length === 0) {
+            state.role = json.role;
+            state.data = json.data;
+            saveCache();
+            document.getElementById('role-badge').textContent = state.role === 'admin' ? 'Админ' : 'Бар';
+            render();
+          }
+        }).catch(() => {});
+      }
+      return;
+    }
+
+    // Первый вход без кэша
     showLoader(true);
     try {
       const json = await apiGet(pin);
       if (!json.ok) {
         errEl.textContent = json.error || 'Неверный PIN-код';
         errEl.classList.remove('hidden');
-        localStorage.removeItem('bar_expiry_pin');
+        localStorage.removeItem(LS_PIN);
         return;
       }
       state.pin = pin;
       state.role = json.role;
       state.data = json.data;
-      localStorage.setItem('bar_expiry_pin', pin);
+      localStorage.setItem(LS_PIN, pin);
+      saveCache();
       document.getElementById('login-screen').classList.add('hidden');
       document.getElementById('app').classList.remove('hidden');
       document.getElementById('role-badge').textContent = state.role === 'admin' ? 'Админ' : 'Бар';
+      updateQueueBanner();
       render();
     } catch (e) {
       errEl.textContent = 'Не удалось подключиться к таблице';
@@ -486,9 +764,12 @@
   }
 
   function logout() {
-    localStorage.removeItem('bar_expiry_pin');
+    if (state.queue.length > 0 && !confirm(`Есть неотправленные изменения (${state.queue.length} шт.). Всё равно выйти?`)) {
+      return;
+    }
+    localStorage.removeItem(LS_PIN);
+    localStorage.removeItem(LS_CACHE);
     state.pin = '';
-    state.updatedKeys.clear();
     document.getElementById('pin-input').value = '';
     document.getElementById('app').classList.add('hidden');
     document.getElementById('login-screen').classList.remove('hidden');
@@ -520,6 +801,12 @@
   }
 
   async function syncNow(btn) {
+    if (state.queue.length > 0) {
+      await processQueue();
+      if (state.queue.length > 0) {
+        return toast('Нет сети: не все изменения отправлены');
+      }
+    }
     if (btn) {
       btn.disabled = true;
       btn.textContent = '⏳ Синхр...';
@@ -554,6 +841,12 @@
     const bClosed = document.getElementById('badge-closed');
     bClosed.textContent = hotClosedCount;
     bClosed.classList.toggle('hidden', hotClosedCount === 0);
+  }
+
+  function statusBadgeHtml(type, name) {
+    if (isPending(type, name)) return `<span class="badge badge-pending">⏳ Ждёт сеть</span>`;
+    if (isUpdated(type, name)) return `<span class="badge badge-done">✓ Обновлено</span>`;
+    return '';
   }
 
   function daysBadge(days, limitWarn) {
@@ -604,16 +897,17 @@
             <div class="card-name">${esc(item.name)}</div>
             <div class="badges-col">
               ${daysBadge(item.daysLeft, 3)}
-              ${upd ? `<span class="badge badge-done">✓ Обновлено</span>` : ''}
+              ${statusBadgeHtml('open', item.name)}
             </div>
           </div>
           <div class="card-meta">
             <span>Вскрыто: ${fmtDate(item.date)}</span>
             <span>Годен до: <b>${fmtDate(item.expiry)}</b></span>
           </div>
-          <div class="card-actions">
-            <button class="btn-ok" onclick="setOpenToday(${item.row})">Вскрыто сегодня</button>
-            <button class="btn-light" style="flex: 0 0 auto; min-width: 44px; padding: 9px 12px;" onclick="openEditOpenModal(${item.row})" title="Выбрать другую дату">📅</button>
+          <div class="card-actions hot-row">
+            <button class="btn-light" onclick="setOpenYesterday(${item.row})">Вчера</button>
+            <button class="btn-ok" onclick="setOpenToday(${item.row})">Сегодня</button>
+            <button class="btn-light" style="flex: 0 0 42px;" onclick="openEditOpenModal(${item.row})" title="Выбрать другую дату">📅</button>
             <button class="btn-danger" onclick="clearOpenDate(${item.row})">Закончилось</button>
           </div>
         </div>`;
@@ -629,7 +923,7 @@
             <div class="card-name">${esc(item.name)}</div>
             <div class="badges-col">
               ${daysBadge(item.daysLeft, 30)}
-              ${upd ? `<span class="badge badge-done">✓ Обновлено</span>` : ''}
+              ${statusBadgeHtml('closed', item.name)}
             </div>
           </div>
           <div class="card-meta">
@@ -698,7 +992,7 @@
             <div class="card-name">${esc(item.name)}</div>
             <div class="badges-col">
               ${daysBadge(item.daysLeft, 3)}
-              ${upd ? `<span class="badge badge-done">✓ Обновлено</span>` : ''}
+              ${statusBadgeHtml('open', item.name)}
             </div>
           </div>
           <div class="card-meta">
@@ -770,7 +1064,7 @@
             <div class="card-name">${esc(item.name)}</div>
             <div class="badges-col">
               ${daysBadge(item.daysLeft, 30)}
-              ${upd ? `<span class="badge badge-done">✓ Обновлено</span>` : ''}
+              ${statusBadgeHtml('closed', item.name)}
             </div>
           </div>
           <div class="card-meta">
@@ -868,21 +1162,29 @@
   }
 
   // === Быстрое добавление из «Нет на листе» ===
-  async function quickAddOpen(name, withToday) {
+  function quickAddOpen(name, withToday) {
     const date = withToday ? todayIso() : '';
     state.data.missingOpen = (state.data.missingOpen || []).filter(n => n !== name);
     markUpdated('open', name);
-    render();
-    toast(withToday ? 'Добавлено с сегодняшней датой...' : 'Добавлено без даты...');
-    await apiPost({ action: 'addOpen', name, date }, true);
+    enqueueAction(
+      { action: 'addOpen', name, date },
+      name,
+      withToday ? `Добавить (вскрыто ${fmtDate(date)})` : 'Добавить без даты',
+      `open:${name}`
+    );
+    toast(withToday ? 'Добавлено с сегодняшней датой' : 'Добавлено без даты');
   }
 
-  async function quickAddClosed(name) {
+  function quickAddClosed(name) {
     state.data.missingClosed = (state.data.missingClosed || []).filter(n => n !== name);
     markUpdated('closed', name);
-    render();
-    toast('Добавлено без даты...');
-    await apiPost({ action: 'addClosed', name, prodDate: '', manualExpiry: '' }, true);
+    enqueueAction(
+      { action: 'addClosed', name, prodDate: '', manualExpiry: '' },
+      name,
+      'Добавить в закрытые без даты',
+      `closed:${name}`
+    );
+    toast('Добавлено без даты');
   }
 
   // === Полное удаление позиции с листа (только Админ) ===
@@ -902,12 +1204,15 @@
       state.data.closed.forEach(i => { if (i.row > row) i.row -= 1; });
       if (!state.data.missingClosed.includes(item.name)) state.data.missingClosed.push(item.name);
     }
-    render();
+    enqueueAction(
+      { action: 'deleteItem', type, row },
+      item.name,
+      'Удалить позицию с листа'
+    );
     toast('Позиция удалена с листа');
-    apiPost({ action: 'deleteItem', type, row }, true);
   }
 
-  // === Локальный расчёт + фоновая отправка + Отмена (Undo) ===
+  // === Локальный расчёт + Очередь + Отмена (Undo) ===
   function calcDaysLeft(expiryIso) {
     if (!expiryIso) return null;
     const exp = new Date(expiryIso + 'T00:00:00');
@@ -924,7 +1229,7 @@
 
   function applyOpenLocal(row, newDate) {
     const item = state.data.open.find(i => i.row === row);
-    if (!item) return;
+    if (!item) return null;
     item.date = newDate;
     if (!newDate) {
       item.expiry = '';
@@ -934,12 +1239,13 @@
       item.daysLeft = calcDaysLeft(item.expiry);
     }
     markUpdated('open', item.name);
-    render();
+    saveCache();
+    return item;
   }
 
   function applyClosedLocal(row, prodDate, manualExpiry) {
     const item = state.data.closed.find(i => i.row === row);
-    if (!item) return;
+    if (!item) return null;
     item.prodDate = prodDate;
     item.manualExpiry = manualExpiry;
     if (manualExpiry) {
@@ -953,32 +1259,45 @@
       item.daysLeft = null;
     }
     markUpdated('closed', item.name);
-    render();
+    saveCache();
+    return item;
   }
 
-  function setOpenToday(row) {
+  function setOpenDateWithUndo(row, date, toastLabel, queueSub) {
     const item = state.data.open.find(i => i.row === row);
-    const prevDate = item ? item.date : '';
-    const date = todayIso();
+    if (!item) return;
+    const prevDate = item.date || '';
     applyOpenLocal(row, date);
-    apiPost({ action: 'updateOpen', row, date }, true);
-    toast('Дата вскрытия обновлена', () => {
+    enqueueAction(
+      { action: 'updateOpen', row, date },
+      item.name,
+      queueSub,
+      `open:${item.name}`
+    );
+    toast(toastLabel, () => {
       applyOpenLocal(row, prevDate);
-      apiPost({ action: 'updateOpen', row, date: prevDate }, true);
+      enqueueAction(
+        { action: 'updateOpen', row, date: prevDate },
+        item.name,
+        prevDate ? `Отмена: вернуть ${fmtDate(prevDate)}` : 'Отмена: очистить дату',
+        `open:${item.name}`
+      );
       toast('Действие отменено');
     });
   }
 
+  function setOpenToday(row) {
+    const d = todayIso(0);
+    setOpenDateWithUndo(row, d, 'Вскрыто сегодня', `Вскрыто сегодня (${fmtDate(d)})`);
+  }
+
+  function setOpenYesterday(row) {
+    const d = todayIso(-1);
+    setOpenDateWithUndo(row, d, 'Вскрыто вчера', `Вскрыто вчера (${fmtDate(d)})`);
+  }
+
   function clearOpenDate(row) {
-    const item = state.data.open.find(i => i.row === row);
-    const prevDate = item ? item.date : '';
-    applyOpenLocal(row, '');
-    apiPost({ action: 'updateOpen', row, date: '' }, true);
-    toast('Дата очищена', () => {
-      applyOpenLocal(row, prevDate);
-      apiPost({ action: 'updateOpen', row, date: prevDate }, true);
-      toast('Дата восстановлена');
-    });
+    setOpenDateWithUndo(row, '', 'Дата очищена', 'Закончилось (очистить дату)');
   }
 
   function showModal(html) {
@@ -1015,17 +1334,9 @@
   }
 
   function saveOpenModal(row) {
-    const item = state.data.open.find(i => i.row === row);
-    const prevDate = item ? item.date : '';
     const date = getWheelDate('w-open');
     closeModal();
-    applyOpenLocal(row, date);
-    apiPost({ action: 'updateOpen', row, date }, true);
-    toast('Сохранено', () => {
-      applyOpenLocal(row, prevDate);
-      apiPost({ action: 'updateOpen', row, date: prevDate }, true);
-      toast('Действие отменено');
-    });
+    setOpenDateWithUndo(row, date, 'Сохранено', `Дата вскрытия: ${fmtDate(date)}`);
   }
 
   // === Модальное окно «Закрытые» с барабаном и переключателем ===
@@ -1073,9 +1384,16 @@
     const prodDate = closedModalState.mode === 'prod' ? picked : '';
     const manualExpiry = closedModalState.mode === 'exp' ? picked : '';
     closeModal();
-    applyClosedLocal(row, prodDate, manualExpiry);
-    toast('Сохранено');
-    apiPost({ action: 'updateClosed', row, prodDate, manualExpiry }, true);
+    const item = applyClosedLocal(row, prodDate, manualExpiry);
+    if (item) {
+      enqueueAction(
+        { action: 'updateClosed', row, prodDate, manualExpiry },
+        item.name,
+        manualExpiry ? `Годен до: ${fmtDate(manualExpiry)}` : `Произв.: ${fmtDate(prodDate)}`,
+        `closed:${item.name}`
+      );
+      toast('Сохранено');
+    }
   }
 
   function openAddModal(type, prefillName = '') {
@@ -1102,19 +1420,31 @@
       </div>`);
   }
 
-  async function saveAddModal(type) {
+  function saveAddModal(type) {
     const name = document.getElementById('m-name').value.trim();
     if (!name) return toast('Выберите товар');
     closeModal();
     if (type === 'open') {
       const date = document.getElementById('m-date').value;
-      toast('Добавляется...');
-      if (await apiPost({ action: 'addOpen', name, date }, true)) toast('Добавлено');
+      state.data.missingOpen = (state.data.missingOpen || []).filter(n => n !== name);
+      enqueueAction(
+        { action: 'addOpen', name, date },
+        name,
+        `Добавить во вскрытые (${fmtDate(date)})`,
+        `open:${name}`
+      );
+      toast('Добавлено');
     } else {
       const prodDate = document.getElementById('m-prod').value;
       const manualExpiry = document.getElementById('m-exp').value;
-      toast('Добавляется...');
-      if (await apiPost({ action: 'addClosed', name, prodDate, manualExpiry }, true)) toast('Добавлено');
+      state.data.missingClosed = (state.data.missingClosed || []).filter(n => n !== name);
+      enqueueAction(
+        { action: 'addClosed', name, prodDate, manualExpiry },
+        name,
+        'Добавить в закрытые',
+        `closed:${name}`
+      );
+      toast('Добавлено');
     }
   }
 
@@ -1131,26 +1461,25 @@
       </div>`);
   }
 
-  async function saveCatalogModal(row) {
+  function saveCatalogModal(row) {
     const name = document.getElementById('c-name').value.trim();
     if (!name) return toast('Введите название');
     const closedDays = document.getElementById('c-closed').value;
     const openDays = document.getElementById('c-open').value;
     closeModal();
 
-    let localItem;
     if (row) {
-      localItem = state.data.catalog.find(i => i.row === row);
+      const localItem = state.data.catalog.find(i => i.row === row);
       if (localItem) {
         localItem.name = name;
         localItem.closedDays = closedDays;
         localItem.openDays = openDays;
       }
     } else {
-      localItem = { row: null, name, closedDays, openDays };
-      state.data.catalog.push(localItem);
+      state.data.catalog.push({ row: null, name, closedDays, openDays });
     }
-// Сразу пересчитываем сроки на вкладках «Вскрытые» и «Закрытые»
+
+    // Мгновенный пересчёт сроков на вкладках «Вскрытые» и «Закрытые»
     state.data.open.filter(i => i.name === name).forEach(item => {
       item.shelfLife = openDays ? Number(openDays) : '';
       if (item.date && item.shelfLife) {
@@ -1166,21 +1495,13 @@
         item.daysLeft = calcDaysLeft(item.expiry);
       }
     });
-    render();
-    toast('Справочник обновлён (сохраняется в фоне)');
 
-    try {
-      const res = await fetch(API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'saveCatalog', row, name, closedDays, openDays, pin: state.pin })
-      });
-      const json = await res.json();
-      if (!json.ok) throw new Error(json.error || 'Ошибка сервера');
-      if (!row && json.savedRow) localItem.row = json.savedRow;
-    } catch (err) {
-      toast('Ошибка сохранения: ' + err.message);
-    }
+    enqueueAction(
+      { action: 'saveCatalog', row, name, closedDays, openDays },
+      name,
+      `Справочник: закр. ${closedDays || '—'} / вскр. ${openDays || '—'} дн.`
+    );
+    toast('Справочник обновлён');
   }
 
   function esc(str) {
