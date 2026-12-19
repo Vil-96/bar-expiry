@@ -312,6 +312,7 @@
       </div>
       <div class="header-actions">
         <button id="theme-btn" class="btn-light" onclick="toggleTheme()" title="Сменить тему">🌙</button>
+        <button id="refresh-btn" class="btn-light" onclick="refreshFromServer(true)" title="Обновить данные из таблицы">↻</button>
         <button class="btn-light" onclick="syncNow(this)" title="Сортировать и отправить в календарь">🔄 В календарь</button>
         <button class="btn-light" onclick="logout()" title="Выйти">Выход</button>
       </div>
@@ -498,7 +499,12 @@
   }
 
   function isUpdated(type, name) {
-    return state.updatedKeys.has(`${type}:${name}`);
+    if (state.updatedKeys.has(`${type}:${name}`)) return true;
+    if (type === 'open') {
+      const item = state.data.open.find(i => i.name === name);
+      if (item && item.date === todayIso(0)) return true;
+    }
+    return false;
   }
 
   function isPending(type, name) {
@@ -662,10 +668,55 @@
     }
   });
 
+ let isRefreshing = false;
+
+  async function refreshFromServer(manual = false) {
+    if (!state.pin || !navigator.onLine || isRefreshing) return;
+    // Защита: не перебиваем очередь и открытое модальное окно (если это фоновый опрос)
+    if (!manual) {
+      if (document.visibilityState !== 'visible') return;
+      if (state.queue.length > 0) return;
+      const modalOpen = !document.getElementById('modal-backdrop').classList.contains('hidden');
+      if (modalOpen) return;
+    }
+
+    isRefreshing = true;
+    const btn = document.getElementById('refresh-btn');
+    if (manual && btn) {
+      btn.disabled = true;
+      btn.textContent = '⏳';
+    }
+
+    try {
+      const json = await apiGet(state.pin);
+      if (json && json.ok && state.queue.length === 0) {
+        state.role = json.role;
+        state.data = json.data;
+        saveCache();
+        render();
+        if (manual) toast('Данные обновлены');
+      }
+    } catch (e) {
+      if (manual) toast('Не удалось обновить данные');
+    } finally {
+      isRefreshing = false;
+      if (manual && btn) {
+        btn.disabled = false;
+        btn.textContent = '↻';
+      }
+    }
+  }
+
+  // Автообновление каждые 20 секунд, пока экран открыт
+  setInterval(() => refreshFromServer(false), 20000);
+
+  // При возврате в приложение — доотправляем очередь или подтягиваем чужие правки
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && state.pin) {
       if (state.queue.length > 0) {
         processQueue();
+      } else {
+        refreshFromServer(false);
       }
     }
   });
