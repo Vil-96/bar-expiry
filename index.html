@@ -880,6 +880,15 @@
     const bClosed = document.getElementById('badge-closed');
     bClosed.textContent = hotClosedCount;
     bClosed.classList.toggle('hidden', hotClosedCount === 0);
+
+    // Счётчик на иконке приложения на рабочем столе
+    if ('setAppBadge' in navigator) {
+      if (hotTotal > 0) {
+        navigator.setAppBadge(hotTotal).catch(() => {});
+      } else {
+        navigator.clearAppBadge().catch(() => {});
+      }
+    }
   }
 
   function statusBadgeHtml(type, name) {
