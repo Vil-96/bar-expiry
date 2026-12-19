@@ -660,19 +660,11 @@
     processQueue();
   }
 
-  // Автоматическая доотправка при возврате в приложение или появлении сети
-  window.addEventListener('online', () => {
-    if (state.queue.length > 0) {
-      toast('Сеть появилась — отправляем изменения...');
-      processQueue();
-    }
-  });
-
- let isRefreshing = false;
+  // === Автообновление каждые 20 сек + при возврате во вкладку ===
+  let isRefreshing = false;
 
   async function refreshFromServer(manual = false) {
     if (!state.pin || !navigator.onLine || isRefreshing) return;
-    // Защита: не перебиваем очередь и открытое модальное окно (если это фоновый опрос)
     if (!manual) {
       if (document.visibilityState !== 'visible') return;
       if (state.queue.length > 0) return;
@@ -707,10 +699,17 @@
     }
   }
 
-  // Автообновление каждые 20 секунд, пока экран открыт
   setInterval(() => refreshFromServer(false), 20000);
 
-  // При возврате в приложение — доотправляем очередь или подтягиваем чужие правки
+  window.addEventListener('online', () => {
+    if (state.queue.length > 0) {
+      toast('Сеть появилась — отправляем изменения...');
+      processQueue();
+    } else {
+      refreshFromServer(false);
+    }
+  });
+
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && state.pin) {
       if (state.queue.length > 0) {
@@ -756,7 +755,6 @@
     const errEl = document.getElementById('login-error');
     errEl.classList.add('hidden');
 
-    // Если есть локальный кэш для этого PIN — открываем мгновенно
     const cached = loadCache(pin);
     if (cached) {
       state.pin = pin;
@@ -769,24 +767,14 @@
       updateQueueBanner();
       render();
 
-      // Если есть неотправленные — сначала доотправляем их, иначе тихо обновляем данные с сервера
       if (state.queue.length > 0) {
         processQueue();
       } else if (navigator.onLine) {
-        apiGet(pin).then(json => {
-          if (json && json.ok && state.queue.length === 0) {
-            state.role = json.role;
-            state.data = json.data;
-            saveCache();
-            document.getElementById('role-badge').textContent = state.role === 'admin' ? 'Админ' : 'Бар';
-            render();
-          }
-        }).catch(() => {});
+        refreshFromServer(false);
       }
       return;
     }
 
-    // Первый вход без кэша
     showLoader(true);
     try {
       const json = await apiGet(pin);
@@ -1256,7 +1244,7 @@
       if (!state.data.missingClosed.includes(item.name)) state.data.missingClosed.push(item.name);
     }
     enqueueAction(
-      { action: 'deleteItem', type, row },
+      { action: 'deleteItem', type, row, name: item.name },
       item.name,
       'Удалить позицию с листа'
     );
@@ -1320,7 +1308,7 @@
     const prevDate = item.date || '';
     applyOpenLocal(row, date);
     enqueueAction(
-      { action: 'updateOpen', row, date },
+      { action: 'updateOpen', row, name: item.name, date },
       item.name,
       queueSub,
       `open:${item.name}`
@@ -1328,7 +1316,7 @@
     toast(toastLabel, () => {
       applyOpenLocal(row, prevDate);
       enqueueAction(
-        { action: 'updateOpen', row, date: prevDate },
+        { action: 'updateOpen', row, name: item.name, date: prevDate },
         item.name,
         prevDate ? `Отмена: вернуть ${fmtDate(prevDate)}` : 'Отмена: очистить дату',
         `open:${item.name}`
@@ -1438,7 +1426,7 @@
     const item = applyClosedLocal(row, prodDate, manualExpiry);
     if (item) {
       enqueueAction(
-        { action: 'updateClosed', row, prodDate, manualExpiry },
+        { action: 'updateClosed', row, name: item.name, prodDate, manualExpiry },
         item.name,
         manualExpiry ? `Годен до: ${fmtDate(manualExpiry)}` : `Произв.: ${fmtDate(prodDate)}`,
         `closed:${item.name}`
