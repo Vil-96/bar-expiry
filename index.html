@@ -356,7 +356,7 @@
   <div id="app" class="hidden">
     <header>
       <div class="header-title">
-        <span id="page-title">Горит</span>
+        <span id="page-title">Ближайшие</span>
         <span id="role-badge" class="role-badge">Бар</span>
       </div>
       <div class="header-actions">
@@ -386,7 +386,7 @@
           <span class="nav-icon">🔥</span>
           <span id="badge-hot" class="nav-badge red hidden">0</span>
         </span>
-        <span>Горит</span>
+        <span>Ближайшие</span>
       </button>
       <button class="nav-btn" data-tab="open" onclick="switchTab('open')">
         <span class="nav-icon-wrap">
@@ -998,7 +998,7 @@
     state.search = '';
     state.filter = 'active';
     document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-    const titles = { hot: 'Горит', open: 'Вскрытые', closed: 'От производителя', catalog: 'Справочник' };
+    const titles = { hot: 'Ближайшие', open: 'Вскрытые', closed: 'От производителя', catalog: 'Справочник' };
     document.getElementById('page-title').textContent = titles[tab];
 
     const wrap = document.getElementById('search-wrap');
