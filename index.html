@@ -10,6 +10,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#2563eb" />
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
   <style>
     :root {
       --bg: #f4f5f7;
@@ -91,19 +92,19 @@
     /* Шапка */
     header {
       position: sticky; top: 0; z-index: 20; background: var(--card);
-      border-bottom: 1px solid var(--border); padding: 10px 12px;
+      border-bottom: 1px solid var(--border); padding: 10px 10px;
       display: flex; align-items: center; justify-content: space-between; gap: 6px;
     }
-    .header-title { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .header-title { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 5px; min-width: 0; }
     #page-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .role-badge {
       font-size: 11px; padding: 2px 7px; border-radius: 99px;
       background: rgba(37, 99, 235, 0.15); color: var(--primary); font-weight: 600;
-      max-width: 105px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 0;
+      max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 0;
     }
-    .header-actions { display: flex; gap: 5px; align-items: center; flex-shrink: 0; }
-    @media (max-width: 420px) {
-      .header-actions button { padding: 8px 7px; font-size: 12px; }
+    .header-actions { display: flex; gap: 4px; align-items: center; flex-shrink: 0; }
+    @media (max-width: 440px) {
+      .header-actions button { padding: 8px 6px; font-size: 12px; }
     }
 
     /* Плашка статуса очереди */
@@ -219,7 +220,7 @@
     .modal {
       background: var(--card); width: 100%; max-width: 540px;
       border-radius: 18px 18px 0 0; padding: 20px 18px 28px;
-      max-height: 90vh; overflow-y: auto; border-top: 1px solid var(--border);
+      max-height: 92vh; overflow-y: auto; border-top: 1px solid var(--border);
     }
     .modal-head {
       display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px;
@@ -235,6 +236,23 @@
     }
     .modal-actions { display: flex; gap: 8px; margin-top: 14px; }
     .modal-actions button { flex: 1; padding: 12px; }
+
+    /* Камера / сканер */
+    #scanner-reader {
+      width: 100%; border-radius: 14px; overflow: hidden;
+      background: #000; min-height: 250px; margin-bottom: 10px;
+    }
+    .scan-hint {
+      font-size: 12.5px; color: var(--muted); text-align: center; margin: 6px 0 10px;
+    }
+    .fifo-box {
+      padding: 12px; border-radius: 12px; background: var(--warn-bg);
+      color: var(--warn); border: 1px solid var(--warn); margin-bottom: 12px; font-size: 13.5px;
+    }
+    .gs1-badge {
+      padding: 8px 10px; border-radius: 10px; background: var(--ok-bg); color: var(--ok);
+      font-size: 12.5px; font-weight: 600; text-align: center; margin-bottom: 10px;
+    }
 
     /* Очередь и админ-списки в модалке */
     .queue-item {
@@ -304,7 +322,7 @@
     .wheel-preview {
       padding: 9px 12px; border-radius: 11px; font-size: 13px; font-weight: 600;
       text-align: center; margin-bottom: 10px; border: 1px solid var(--border);
-      background: var(--bg); color: var(--text);
+      background: var(--bg); color: var(--text); line-height: 1.35;
     }
     .wheel-preview.ok { background: var(--ok-bg); color: var(--ok); border-color: transparent; }
     .wheel-preview.warn { background: var(--warn-bg); color: var(--warn); border-color: transparent; }
@@ -315,7 +333,6 @@
       display: flex; flex-direction: column; gap: 8px;
     }
 
-    /* Индикатор загрузки, тост и Undo */
     #loader {
       position: fixed; inset: 0; background: var(--loader-bg); z-index: 100;
       display: flex; align-items: center; justify-content: center; font-weight: 600;
@@ -360,15 +377,15 @@
         <span id="role-badge" class="role-badge">Бар</span>
       </div>
       <div class="header-actions">
+        <button class="btn-primary" onclick="openScannerModal()" title="Сканер штрих-кода / DataMatrix">📷</button>
         <button id="admin-btn" class="btn-light hidden" onclick="openAdminModal()" title="Устройства и журнал">👥</button>
         <button id="theme-btn" class="btn-light" onclick="toggleTheme()" title="Сменить тему">🌙</button>
-        <button id="refresh-btn" class="btn-light" onclick="refreshFromServer(true)" title="Обновить данные из таблицы">↻</button>
-        <button class="btn-light" onclick="syncNow(this)" title="Сортировать и отправить в календарь">🔄 В календарь</button>
+        <button id="refresh-btn" class="btn-light" onclick="refreshFromServer(true)" title="Обновить данные">↻</button>
+        <button class="btn-light" onclick="syncNow(this)" title="В календарь">🔄</button>
         <button class="btn-light" onclick="logout()" title="Выйти">Выход</button>
       </div>
     </header>
 
-    <!-- Плашка статуса офлайн-очереди -->
     <div id="queue-banner" class="hidden" onclick="openQueueModal()">
       <span id="queue-banner-text">⏳ Отправляется...</span>
       <span class="queue-banner-btn">Список</span>
@@ -427,7 +444,6 @@
   const LS_QUEUE = 'bar_expiry_queue_v1';
   const LS_UPDATED = 'bar_expiry_updated_v1';
 
-  // === Уникальный ID и определение типа устройства ===
   function getDeviceId() {
     let id = localStorage.getItem(LS_DEVICE_ID);
     if (!id) {
@@ -457,11 +473,9 @@
     else if (/Firefox/i.test(ua)) br = 'Firefox';
     else if (/Chrome|CriOS/i.test(ua)) br = 'Chrome';
     else if (/Safari/i.test(ua)) br = 'Safari';
-
     return `${os} • ${br}`;
   }
 
-  // === Тема (системная по умолчанию + ручной переключатель) ===
   function applyTheme(theme) {
     document.documentElement.setAttribute('data-theme', theme);
     const btn = document.getElementById('theme-btn');
@@ -470,17 +484,14 @@
 
   function initTheme() {
     const saved = localStorage.getItem('bar_expiry_theme');
-    if (saved) {
-      applyTheme(saved);
-    } else {
+    if (saved) applyTheme(saved);
+    else {
       const sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
       applyTheme(sysDark ? 'dark' : 'light');
     }
     if (window.matchMedia) {
       window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => {
-        if (!localStorage.getItem('bar_expiry_theme')) {
-          applyTheme(e.matches ? 'dark' : 'light');
-        }
+        if (!localStorage.getItem('bar_expiry_theme')) applyTheme(e.matches ? 'dark' : 'light');
       });
     }
   }
@@ -496,10 +507,7 @@
   function todayIso(offsetDays = 0) {
     const d = new Date();
     d.setDate(d.getDate() + offsetDays);
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
 
   function nowTimeStr() {
@@ -517,23 +525,55 @@
     return String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
   }
 
-  // === Загрузка сохранённого состояния из localStorage ===
+  function normalizeBarcode(raw) {
+    const digits = String(raw || '').replace(/\s+/g, '').replace(/[^0-9A-Za-z]/g, '');
+    if (/^0\d{13}$/.test(digits)) return digits.slice(1);
+    return digits;
+  }
+
+  // Разбор обычных штрих-кодов и GS1 / Честный ЗНАК (вытаскивает GTIN и даты, если они есть)
+  function parseScannedCode(rawText) {
+    const clean = String(rawText || '').trim();
+    const res = { code: '', prodDate: '', expiryDate: '', isGs1: false };
+
+    // GS1 DataMatrix / GS1-128: начинается с 01 + 14 цифр GTIN (возможно с FNC1 \x1d)
+    const gs1Match = clean.match(/^(?:\x1d|\]d2|\]C1)?01(\d{14})(.*)$/);
+    if (gs1Match) {
+      res.isGs1 = true;
+      res.code = normalizeBarcode(gs1Match[1]);
+      const rest = gs1Match[2] || '';
+      const expM = rest.match(/(?:^|\x1d)17(\d{2})(\d{2})(\d{2})/);
+      if (expM) {
+        const y = 2000 + Number(expM[1]), m = Number(expM[2]), d = Number(expM[3]) || 1;
+        if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+          res.expiryDate = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        }
+      }
+      const prodM = rest.match(/(?:^|\x1d)11(\d{2})(\d{2})(\d{2})/);
+      if (prodM) {
+        const y = 2000 + Number(prodM[1]), m = Number(prodM[2]), d = Number(prodM[3]) || 1;
+        if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+          res.prodDate = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        }
+      }
+      return res;
+    }
+
+    res.code = normalizeBarcode(clean);
+    return res;
+  }
+
   function loadUpdatedKeys() {
     try {
       const raw = JSON.parse(localStorage.getItem(LS_UPDATED) || '{}');
-      if (raw.date === todayIso() && Array.isArray(raw.keys)) {
-        return new Set(raw.keys);
-      }
+      if (raw.date === todayIso() && Array.isArray(raw.keys)) return new Set(raw.keys);
     } catch (e) {}
     return new Set();
   }
 
   function saveUpdatedKeys() {
     try {
-      localStorage.setItem(LS_UPDATED, JSON.stringify({
-        date: todayIso(),
-        keys: Array.from(state.updatedKeys)
-      }));
+      localStorage.setItem(LS_UPDATED, JSON.stringify({ date: todayIso(), keys: Array.from(state.updatedKeys) }));
     } catch (e) {}
   }
 
@@ -545,9 +585,7 @@
   }
 
   function saveQueue() {
-    try {
-      localStorage.setItem(LS_QUEUE, JSON.stringify(state.queue));
-    } catch (e) {}
+    try { localStorage.setItem(LS_QUEUE, JSON.stringify(state.queue)); } catch (e) {}
     updateQueueBanner();
   }
 
@@ -556,6 +594,7 @@
       localStorage.setItem(LS_CACHE, JSON.stringify({
         pin: state.pin,
         role: state.role,
+        canBind: state.canBind,
         userName: state.userName,
         data: state.data,
         savedAt: Date.now()
@@ -577,6 +616,7 @@
     deviceId: getDeviceId(),
     deviceInfo: getDeviceInfo(),
     role: '',
+    canBind: false,
     tab: 'hot',
     search: '',
     filter: 'active',
@@ -596,18 +636,19 @@
       badge.textContent = state.role === 'admin' ? `★ ${name}` : name;
       badge.title = state.role === 'admin' ? `Администратор: ${name}` : `Сотрудник: ${name}`;
     }
-    if (adminBtn) {
-      adminBtn.classList.toggle('hidden', state.role !== 'admin');
-    }
+    if (adminBtn) adminBtn.classList.toggle('hidden', state.role !== 'admin');
   }
 
-  function syncUserNameFromServer(serverName) {
-    if (serverName && serverName !== state.userName) {
-      state.userName = serverName;
-      localStorage.setItem(LS_USER_NAME, serverName);
-      updateHeaderIdentity();
-      saveCache();
+  function syncUserFromServer(json) {
+    if (!json) return;
+    if (json.userName && json.userName !== state.userName) {
+      state.userName = json.userName;
+      localStorage.setItem(LS_USER_NAME, json.userName);
     }
+    if (json.canBind !== undefined) {
+      state.canBind = Boolean(json.canBind);
+    }
+    updateHeaderIdentity();
   }
 
   function handleAuthRejection(msg) {
@@ -615,6 +656,7 @@
     localStorage.removeItem(LS_CACHE);
     state.pin = '';
     state.role = '';
+    state.canBind = false;
     closeModal();
     document.getElementById('app').classList.add('hidden');
     document.getElementById('login-screen').classList.remove('hidden');
@@ -671,7 +713,6 @@
     }
   }
 
-  // === Единый POST-запрос к Apps Script ===
   async function rawApiPost(payload, customPin = null, customName = null) {
     const res = await fetch(API_URL, {
       method: 'POST',
@@ -687,7 +728,6 @@
     return await res.json();
   }
 
-  // === Офлайн-очередь и отправка в фоне ===
   function updateQueueBanner() {
     const banner = document.getElementById('queue-banner');
     const text = document.getElementById('queue-banner-text');
@@ -708,11 +748,7 @@
   function enqueueAction(payload, title, subtitle, itemKey = '') {
     state.queue.push({
       id: Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-      payload,
-      title,
-      subtitle,
-      itemKey,
-      time: nowTimeStr()
+      payload, title, subtitle, itemKey, time: nowTimeStr()
     });
     state.queueError = false;
     saveCache();
@@ -728,7 +764,6 @@
       updateQueueBanner();
       return;
     }
-
     state.isFlushing = true;
     state.queueError = false;
     updateQueueBanner();
@@ -737,12 +772,10 @@
       while (state.queue.length > 0) {
         const job = state.queue[0];
         const json = await rawApiPost(job.payload);
-
         if (json.blocked || json.authError) {
           handleAuthRejection(json.error);
           return;
         }
-
         if (!json.ok) {
           if (json.fatal) {
             state.queue.shift();
@@ -752,14 +785,12 @@
           }
           throw new Error(json.error || 'Ошибка сервера');
         }
-
-        if (json.userName) syncUserNameFromServer(json.userName);
+        syncUserFromServer(json);
         if (json.data) state.data = json.data;
         if (job.payload.action === 'saveCatalog' && !job.payload.row && json.savedRow) {
           const cat = state.data.catalog.find(c => c.name === job.payload.name && !c.row);
           if (cat) cat.row = json.savedRow;
         }
-
         state.queue.shift();
         saveCache();
         saveQueue();
@@ -775,24 +806,20 @@
   }
 
   function openQueueModal() {
-    if (state.queue.length === 0) {
-      closeModal();
-      return;
-    }
+    if (state.queue.length === 0) { closeModal(); return; }
     let itemsHtml = state.queue.map(q => `
       <div class="queue-item">
         <div>
           <div class="queue-item-title">${esc(q.title)}</div>
           <div class="queue-item-sub">${esc(q.subtitle)} • ${q.time}</div>
         </div>
-        <button class="btn-danger" style="padding:6px 10px;" onclick="removeQueueItem('${q.id}')" title="Убрать из очереди">✕</button>
+        <button class="btn-danger" style="padding:6px 10px;" onclick="removeQueueItem('${q.id}')" title="Убрать">✕</button>
       </div>
     `).join('');
-
     showModal(`
       <h2>Очередь отправки (${state.queue.length})</h2>
       <p style="font-size:13px; color:var(--muted); margin-top:0;">
-        Эти изменения сохранены на устройстве и автоматически уйдут в таблицу, как только появится стабильный интернет.
+        Сохранено на устройстве — автоматически отправится при появлении сети.
       </p>
       ${itemsHtml}
       <div class="modal-actions">
@@ -816,25 +843,17 @@
     processQueue();
   }
 
-  // === Автообновление каждые 45 сек + при возврате во вкладку ===
   let isRefreshing = false;
-
   async function refreshFromServer(manual = false) {
     if (!state.pin || !navigator.onLine || isRefreshing) return;
     if (!manual) {
       if (document.visibilityState !== 'visible') return;
       if (state.queue.length > 0) return;
-      const modalOpen = !document.getElementById('modal-backdrop').classList.contains('hidden');
-      if (modalOpen) return;
+      if (!document.getElementById('modal-backdrop').classList.contains('hidden')) return;
     }
-
     isRefreshing = true;
     const btn = document.getElementById('refresh-btn');
-    if (manual && btn) {
-      btn.disabled = true;
-      btn.textContent = '⏳';
-    }
-
+    if (manual && btn) { btn.disabled = true; btn.textContent = '⏳'; }
     try {
       const json = await rawApiPost({ action: 'getData' });
       if (json && (json.blocked || json.authError)) {
@@ -843,9 +862,8 @@
       }
       if (json && json.ok && state.queue.length === 0) {
         state.role = json.role;
-        syncUserNameFromServer(json.userName);
+        syncUserFromServer(json);
         state.data = json.data;
-        updateHeaderIdentity();
         saveCache();
         render();
         if (manual) toast('Данные обновлены');
@@ -854,31 +872,19 @@
       if (manual) toast('Не удалось обновить данные');
     } finally {
       isRefreshing = false;
-      if (manual && btn) {
-        btn.disabled = false;
-        btn.textContent = '↻';
-      }
+      if (manual && btn) { btn.disabled = false; btn.textContent = '↻'; }
     }
   }
 
   setInterval(() => refreshFromServer(false), 45000);
-
   window.addEventListener('online', () => {
-    if (state.queue.length > 0) {
-      toast('Сеть появилась — отправляем изменения...');
-      processQueue();
-    } else {
-      refreshFromServer(false);
-    }
+    if (state.queue.length > 0) { toast('Сеть появилась — отправляем...'); processQueue(); }
+    else refreshFromServer(false);
   });
-
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && state.pin) {
-      if (state.queue.length > 0) {
-        processQueue();
-      } else {
-        refreshFromServer(false);
-      }
+      if (state.queue.length > 0) processQueue();
+      else refreshFromServer(false);
     }
   });
 
@@ -886,17 +892,10 @@
     if (!silent) showLoader(true);
     try {
       const json = await rawApiPost(payload);
-      if (json.blocked || json.authError) {
-        handleAuthRejection(json.error);
-        return null;
-      }
+      if (json.blocked || json.authError) { handleAuthRejection(json.error); return null; }
       if (!json.ok) throw new Error(json.error || 'Ошибка сервера');
-      if (json.userName) syncUserNameFromServer(json.userName);
-      if (json.data) {
-        state.data = json.data;
-        saveCache();
-        render();
-      }
+      syncUserFromServer(json);
+      if (json.data) { state.data = json.data; saveCache(); render(); }
       return json;
     } catch (err) {
       toast('Ошибка: ' + err.message);
@@ -915,18 +914,8 @@
     const pin = (savedPin !== null ? savedPin : pinInput.value).trim();
 
     errEl.classList.add('hidden');
-    if (!userName) {
-      errEl.textContent = 'Введите ваше имя';
-      errEl.classList.remove('hidden');
-      nameInput.focus();
-      return;
-    }
-    if (!pin) {
-      errEl.textContent = 'Введите PIN-код';
-      errEl.classList.remove('hidden');
-      pinInput.focus();
-      return;
-    }
+    if (!userName) { errEl.textContent = 'Введите ваше имя'; errEl.classList.remove('hidden'); nameInput.focus(); return; }
+    if (!pin) { errEl.textContent = 'Введите PIN-код'; errEl.classList.remove('hidden'); pinInput.focus(); return; }
 
     if (isAutoBoot) {
       const cached = loadCache(pin);
@@ -934,6 +923,7 @@
         state.pin = pin;
         state.userName = cached.userName || userName;
         state.role = cached.role;
+        state.canBind = cached.canBind !== undefined ? cached.canBind : (cached.role === 'admin');
         state.data = cached.data;
         localStorage.setItem(LS_PIN, pin);
         localStorage.setItem(LS_USER_NAME, state.userName);
@@ -942,7 +932,6 @@
         updateHeaderIdentity();
         updateQueueBanner();
         render();
-
         if (state.queue.length > 0) processQueue();
         else if (navigator.onLine) refreshFromServer(false);
         return;
@@ -960,6 +949,7 @@
       }
       state.pin = pin;
       state.role = json.role;
+      state.canBind = Boolean(json.canBind);
       state.userName = json.userName || userName;
       state.data = json.data;
       localStorage.setItem(LS_PIN, pin);
@@ -979,13 +969,12 @@
   }
 
   function logout() {
-    if (state.queue.length > 0 && !confirm(`Есть неотправленные изменения (${state.queue.length} шт.). Всё равно выйти?`)) {
-      return;
-    }
+    if (state.queue.length > 0 && !confirm(`Есть неотправленные изменения (${state.queue.length} шт.). Всё равно выйти?`)) return;
     localStorage.removeItem(LS_PIN);
     localStorage.removeItem(LS_CACHE);
     state.pin = '';
     state.role = '';
+    state.canBind = false;
     document.getElementById('name-input').value = state.userName || '';
     document.getElementById('pin-input').value = '';
     document.getElementById('login-error').classList.add('hidden');
@@ -1021,24 +1010,14 @@
   async function syncNow(btn) {
     if (state.queue.length > 0) {
       await processQueue();
-      if (state.queue.length > 0) {
-        return toast('Нет сети: не все изменения отправлены');
-      }
+      if (state.queue.length > 0) return toast('Нет сети: не все изменения отправлены');
     }
-    if (btn) {
-      btn.disabled = true;
-      btn.textContent = '⏳ Синхр...';
-    }
+    if (btn) { btn.disabled = true; btn.textContent = '⏳'; }
     toast('Сортировка и отправка в календарь...');
     try {
-      if (await apiPost({ action: 'syncNow' }, true)) {
-        toast('Отсортировано и отправлено в календарь');
-      }
+      if (await apiPost({ action: 'syncNow' }, true)) toast('Отсортировано и отправлено в календарь');
     } finally {
-      if (btn) {
-        btn.disabled = false;
-        btn.textContent = '🔄 В календарь';
-      }
+      if (btn) { btn.disabled = false; btn.textContent = '🔄'; }
     }
   }
 
@@ -1130,7 +1109,7 @@
           <div class="card-actions hot-row">
             <button class="btn-light" onclick="setOpenYesterday(${item.row})">Вчера</button>
             <button class="btn-ok" onclick="setOpenToday(${item.row})">Сегодня</button>
-            <button class="btn-light" style="flex: 0 0 42px;" onclick="openEditOpenModal(${item.row})" title="Выбрать другую дату">📅</button>
+            <button class="btn-light" style="flex: 0 0 42px;" onclick="openEditOpenModal(${item.row})" title="Другая дата">📅</button>
             <button class="btn-danger" onclick="clearOpenDate(${item.row})">Закончилось</button>
           </div>
         </div>`;
@@ -1315,6 +1294,7 @@
 
     if (!list.length) html += `<div class="empty">Ничего не найдено</div>`;
     list.forEach(item => {
+      const codesCount = (item.barcodes || []).length;
       html += `
         <div class="card">
           <div class="card-top">
@@ -1324,6 +1304,7 @@
           <div class="card-meta">
             <span>От производителя: <b>${item.closedDays || '—'} дн.</b></span>
             <span>После вскрытия: <b>${item.openDays || '—'} дн.</b></span>
+            ${codesCount ? `<span>📷 Кодов: <b>${codesCount}</b></span>` : ''}
           </div>
         </div>`;
     });
@@ -1331,7 +1312,240 @@
     main.innerHTML = html;
   }
 
-  // === Админ-панель (Устройства + Журнал действий) ===
+  // ============================================================================
+  // УМНАЯ КАМЕРА (EAN-13 / EAN-8 / Code-128 / DataMatrix Честный ЗНАК + Фонарик)
+  // ============================================================================
+  let html5Qr = null;
+  let torchOn = false;
+  let scanLock = false;
+
+  async function stopScanner() {
+    torchOn = false;
+    if (html5Qr) {
+      try {
+        if (html5Qr.isScanning) await html5Qr.stop();
+        html5Qr.clear();
+      } catch (e) {}
+      html5Qr = null;
+    }
+  }
+
+  async function openScannerModal() {
+    if (typeof Html5Qrcode === 'undefined') {
+      return toast('Сканер ещё загружается — откройте один раз с интернетом для кэша');
+    }
+    scanLock = false;
+    showModal(`
+      <div class="modal-head">
+        <h2>📷 Сканер товара</h2>
+        <div style="display:flex; gap:6px;">
+          <button id="torch-btn" class="btn-light hidden" style="padding:6px 10px;" onclick="toggleTorch()" title="Фонарик">🔦</button>
+          <button class="btn-light" style="padding:6px 10px;" onclick="closeModal()">✕</button>
+        </div>
+      </div>
+      <div id="scanner-reader"></div>
+      <div class="scan-hint">Наведите камеру на штрих-код или квадратик «Честный ЗНАК»</div>
+      <button class="btn-light btn-full" onclick="closeModal()">Закрыть</button>
+    `);
+
+    try {
+      html5Qr = new Html5Qrcode('scanner-reader', {
+        experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+        verbose: false
+      });
+      await html5Qr.start(
+        { facingMode: 'environment' },
+        {
+          fps: 12,
+          qrbox: (w, h) => {
+            const side = Math.min(w, h) * 0.72;
+            return { width: Math.round(side), height: Math.round(side * 0.65) };
+          },
+          formatsToSupport: [
+            Html5QrcodeSupportedFormats.EAN_13,
+            Html5QrcodeSupportedFormats.EAN_8,
+            Html5QrcodeSupportedFormats.CODE_128,
+            Html5QrcodeSupportedFormats.UPC_A,
+            Html5QrcodeSupportedFormats.DATA_MATRIX,
+            Html5QrcodeSupportedFormats.QR_CODE
+          ]
+        },
+        onBarcodeScanned,
+        () => {}
+      );
+      // Проверяем поддержку фонарика
+      try {
+        const caps = html5Qr.getRunningTrackCapabilities();
+        if (caps && caps.torch) {
+          document.getElementById('torch-btn').classList.remove('hidden');
+        }
+      } catch (e) {}
+    } catch (err) {
+      toast('Нет доступа к камере');
+      closeModal();
+    }
+  }
+
+  async function toggleTorch() {
+    if (!html5Qr) return;
+    try {
+      torchOn = !torchOn;
+      await html5Qr.applyVideoConstraints({ advanced: [{ torch: torchOn }] });
+      const btn = document.getElementById('torch-btn');
+      if (btn) btn.className = torchOn ? 'btn-primary' : 'btn-light';
+    } catch (e) {
+      toast('Фонарик не поддерживается');
+    }
+  }
+
+  async function onBarcodeScanned(decodedText) {
+    if (scanLock) return;
+    scanLock = true;
+    if (navigator.vibrate) navigator.vibrate(60);
+    await stopScanner();
+
+    const parsed = parseScannedCode(decodedText);
+    if (!parsed.code) {
+      toast('Не удалось распознать код');
+      closeModal();
+      return;
+    }
+
+    const catItem = state.data.catalog.find(c =>
+      Array.isArray(c.barcodes) && c.barcodes.includes(parsed.code)
+    );
+
+    if (!catItem) {
+      openBindBarcodeModal(parsed);
+      return;
+    }
+
+    routeScannedItem(catItem.name, parsed);
+  }
+
+  function routeScannedItem(name, parsed) {
+    const key = normName(name);
+    const openItem = state.data.open.find(i => normName(i.name) === key);
+    const closedItem = state.data.closed.find(i => normName(i.name) === key);
+
+    // Если товар есть на обоих листах — даём быстрый выбор
+    if (openItem && closedItem) {
+      showModal(`
+        <div class="modal-head">
+          <h2>${esc(name)}</h2>
+          <button class="btn-light" style="padding:6px 10px;" onclick="closeModal()">✕</button>
+        </div>
+        ${(parsed.expiryDate || parsed.prodDate) ? `<div class="gs1-badge">✅ Дата считана из штрих-кода</div>` : ''}
+        <p style="font-size:13px; color:var(--muted); margin-top:0;">
+          Товар ведётся на обоих листах. Выберите действие:
+        </p>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <button class="btn-ok btn-full" onclick="closeModal(); setOpenToday(${openItem.row});">🍷 Вскрыть сегодня</button>
+          <button class="btn-light btn-full" onclick="openEditOpenModal(${openItem.row})">🍷 Вскрытые — другая дата</button>
+          <button class="btn-primary btn-full" onclick="openClosedModal(${closedItem.row}, '${esc(parsed.prodDate)}', '${esc(parsed.expiryDate)}')">📦 Обновить срок «От производителя»</button>
+        </div>
+      `);
+      return;
+    }
+
+    if (closedItem) {
+      openClosedModal(closedItem.row, parsed.prodDate, parsed.expiryDate);
+      return;
+    }
+
+    if (openItem) {
+      openEditOpenModal(openItem.row);
+      return;
+    }
+
+    // Товар есть в справочнике, но его ещё нет на рабочих листах
+    showModal(`
+      <div class="modal-head">
+        <h2>${esc(name)}</h2>
+        <button class="btn-light" style="padding:6px 10px;" onclick="closeModal()">✕</button>
+      </div>
+      <p style="font-size:13px; color:var(--muted); margin-top:0;">
+        Товар найден в справочнике, но пока не добавлен на рабочие листы.
+      </p>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <button class="btn-primary btn-full" onclick="openAddModal('closed', '${esc(name).replace(/'/g, "\\'")}')">📦 Добавить в «От производителя»</button>
+        <button class="btn-ok btn-full" onclick="openAddModal('open', '${esc(name).replace(/'/g, "\\'")}')">🍷 Добавить во «Вскрытые»</button>
+      </div>
+    `);
+  }
+
+  let pendingScanForBind = null;
+
+  function openBindBarcodeModal(parsed) {
+    pendingScanForBind = parsed;
+    const canBind = state.role === 'admin' || state.canBind;
+
+    if (!canBind) {
+      showModal(`
+        <div class="modal-head">
+          <h2>Неизвестный код</h2>
+          <button class="btn-light" style="padding:6px 10px;" onclick="closeModal()">✕</button>
+        </div>
+        <p style="font-size:14px; color:var(--muted); margin-top:0;">
+          Штрих-код <b>${esc(parsed.code)}</b> ещё не привязан к товару в справочнике.
+          Попросите администратора привязать его или выдать права на привязку вашему устройству.
+        </p>
+        <div class="modal-actions">
+          <button class="btn-light" onclick="closeModal()">Закрыть</button>
+          <button class="btn-primary" onclick="openScannerModal()">📷 Сканировать ещё</button>
+        </div>
+      `);
+      return;
+    }
+
+    const options = state.data.catalog.map(c => `<option value="${esc(c.name)}"></option>`).join('');
+    showModal(`
+      <div class="modal-head">
+        <h2>Привязать штрих-код</h2>
+        <button class="btn-light" style="padding:6px 10px;" onclick="closeModal()">✕</button>
+      </div>
+      <p style="font-size:13px; color:var(--muted); margin-top:0;">
+        Код <b>${esc(parsed.code)}</b> отсканирован впервые. Выберите товар из справочника — он запомнится навсегда:
+      </p>
+      <div class="field">
+        <label>Товар из справочника</label>
+        <input id="bind-item-name" list="bind-catalog-list" placeholder="Начните вводить название..." />
+        <datalist id="bind-catalog-list">${options}</datalist>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-light" onclick="closeModal()">Отмена</button>
+        <button class="btn-primary" onclick="saveBindBarcode()">Привязать</button>
+      </div>
+    `);
+    setTimeout(() => {
+      const inp = document.getElementById('bind-item-name');
+      if (inp) inp.focus();
+    }, 50);
+  }
+
+  function saveBindBarcode() {
+    if (!pendingScanForBind) return;
+    const name = (document.getElementById('bind-item-name').value || '').trim();
+    const cat = state.data.catalog.find(c => normName(c.name) === normName(name));
+    if (!cat) return toast('Выберите точное название из списка справочника');
+
+    const parsed = pendingScanForBind;
+    pendingScanForBind = null;
+
+    if (!Array.isArray(cat.barcodes)) cat.barcodes = [];
+    if (!cat.barcodes.includes(parsed.code)) cat.barcodes.push(parsed.code);
+    saveCache();
+
+    enqueueAction(
+      { action: 'bindBarcode', name: cat.name, barcode: parsed.code },
+      cat.name,
+      `Привязка штрих-кода ${parsed.code}`
+    );
+    toast('Штрих-код привязан');
+    routeScannedItem(cat.name, parsed);
+  }
+
+  // === Админ-панель (Устройства + Права на штрих-коды + Журнал) ===
   async function openAdminModal() {
     if (state.role !== 'admin') return;
     if (!navigator.onLine) return toast('Нет сети для загрузки журнала');
@@ -1345,10 +1559,7 @@
     `);
 
     const json = await apiPost({ action: 'getAdminData' }, true);
-    if (!json) {
-      closeModal();
-      return;
-    }
+    if (!json) { closeModal(); return; }
     state.admin.devices = json.devices || [];
     state.admin.logs = json.logs || [];
     renderAdminModal();
@@ -1372,6 +1583,7 @@
         bodyHtml = devices.map((d, idx) => {
           const isMe = d.id === state.deviceId;
           const isBlocked = d.status === 'blocked';
+          const isAdminDev = d.role === 'Админ';
           return `
             <div class="admin-card ${isBlocked ? 'blocked' : ''}">
               <div class="card-top">
@@ -1379,16 +1591,22 @@
                   <div class="queue-item-title">${esc(d.name || 'Без имени')} ${isMe ? '<span class="badge badge-ok" style="font-size:10px;">Это устройство</span>' : ''}</div>
                   <div class="queue-item-sub">${esc(d.role)} • ${esc(d.deviceInfo)}</div>
                   <div class="queue-item-sub">Активность: ${esc(d.lastSeen || '—')}</div>
+                  ${!isAdminDev && d.canBind ? `<div class="queue-item-sub" style="color:var(--primary); font-weight:600;">📷 Может привязывать штрих-коды</div>` : ''}
                 </div>
                 <span class="badge ${isBlocked ? 'badge-danger' : 'badge-ok'}">${isBlocked ? 'Заблокировано' : 'Активно'}</span>
               </div>
               <div class="admin-card-actions">
                 <button class="btn-light" onclick="adminRenameDevice(${idx})">✏️ Имя</button>
+                ${!isAdminDev ? `
+                  <button class="${d.canBind ? 'btn-primary' : 'btn-light'}" onclick="adminToggleBindRight(${idx})">
+                    ${d.canBind ? '📷 Убрать права' : '📷 Дать права'}
+                  </button>
+                ` : ''}
                 ${!isMe ? `
                   <button class="${isBlocked ? 'btn-ok' : 'btn-danger'}" onclick="adminToggleBlockDevice(${idx})">
-                    ${isBlocked ? '✅ Разблокировать' : '🚫 Заблокировать'}
+                    ${isBlocked ? '✅ Разблок.' : '🚫 Блок.'}
                   </button>
-                  <button class="btn-danger" onclick="adminDeleteDevice(${idx})" title="Удалить устройство">🗑️</button>
+                  <button class="btn-danger" onclick="adminDeleteDevice(${idx})" title="Удалить">🗑️</button>
                 ` : ''}
               </div>
             </div>`;
@@ -1397,11 +1615,8 @@
     } else {
       const q = (state.admin.logSearch || '').toLowerCase();
       const filtered = logs.filter(l =>
-        !q ||
-        l.user.toLowerCase().includes(q) ||
-        l.item.toLowerCase().includes(q) ||
-        l.action.toLowerCase().includes(q) ||
-        l.details.toLowerCase().includes(q)
+        !q || l.user.toLowerCase().includes(q) || l.item.toLowerCase().includes(q) ||
+        l.action.toLowerCase().includes(q) || l.details.toLowerCase().includes(q)
       );
       bodyHtml = `
         <input class="search-bar" style="margin-bottom:10px; padding:9px 12px; font-size:14px;"
@@ -1446,11 +1661,8 @@
     if (!box) return;
     const q = (state.admin.logSearch || '').toLowerCase();
     const filtered = (state.admin.logs || []).filter(l =>
-      !q ||
-      l.user.toLowerCase().includes(q) ||
-      l.item.toLowerCase().includes(q) ||
-      l.action.toLowerCase().includes(q) ||
-      l.details.toLowerCase().includes(q)
+      !q || l.user.toLowerCase().includes(q) || l.item.toLowerCase().includes(q) ||
+      l.action.toLowerCase().includes(q) || l.details.toLowerCase().includes(q)
     );
     box.innerHTML = buildLogsHtml(filtered);
   }
@@ -1472,12 +1684,25 @@
     }
   }
 
+  async function adminToggleBindRight(idx) {
+    const dev = state.admin.devices[idx];
+    if (!dev) return;
+    const next = !dev.canBind;
+    const json = await apiPost({ action: 'updateDevice', targetDeviceId: dev.id, canBind: next });
+    if (json) {
+      state.admin.devices = json.devices || state.admin.devices;
+      state.admin.logs = json.logs || state.admin.logs;
+      renderAdminModal();
+      toast(next ? 'Права на штрих-коды выданы' : 'Права на штрих-коды сняты');
+    }
+  }
+
   async function adminToggleBlockDevice(idx) {
     const dev = state.admin.devices[idx];
     if (!dev) return;
     const nextStatus = dev.status === 'blocked' ? 'active' : 'blocked';
     const q = nextStatus === 'blocked'
-      ? `Заблокировать устройство «${dev.name}»? Оно сразу потеряет доступ к приложению.`
+      ? `Заблокировать устройство «${dev.name}»?`
       : `Разблокировать устройство «${dev.name}»?`;
     if (!confirm(q)) return;
 
@@ -1504,7 +1729,7 @@
     }
   }
 
-  // === Катающийся календарь (барабан День | Месяц | Год) + живой расчёт ===
+  // === Барабан выбора даты + живой расчёт с приоритетом срока производителя ===
   const MONTHS = ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек'];
   const YEARS = [2024, 2025, 2026, 2027, 2028, 2029, 2030, 2031, 2032];
   let wheelCtx = null;
@@ -1566,6 +1791,11 @@
     return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
   }
 
+  function getManufacturerExpiry(name) {
+    const c = state.data.closed.find(i => normName(i.name) === normName(name));
+    return (c && c.expiry) ? c.expiry : '';
+  }
+
   function updateWheelPreview(id, forcedIso = null) {
     const box = document.getElementById(`${id}-preview`);
     if (!box || !wheelCtx || wheelCtx.id !== id) return;
@@ -1574,6 +1804,7 @@
     let expiryIso = '';
     let label = 'Годен до';
     let warnLimit = 3;
+    let cappedByManufacturer = false;
 
     if (wheelCtx.type === 'open') {
       warnLimit = 3;
@@ -1583,6 +1814,11 @@
         return;
       }
       expiryIso = addDaysIso(picked, wheelCtx.shelfLife);
+      const prodExp = getManufacturerExpiry(wheelCtx.name);
+      if (prodExp && prodExp < expiryIso) {
+        expiryIso = prodExp;
+        cappedByManufacturer = true;
+      }
     } else {
       warnLimit = 30;
       if (closedModalState.mode === 'exp') {
@@ -1612,10 +1848,11 @@
     }
 
     box.className = `wheel-preview ${cls}`;
-    box.textContent = `${label}: ${fmtDate(expiryIso)} • ${tail}`;
+    box.innerHTML = `${label}: <b>${fmtDate(expiryIso)}</b> • ${tail}` +
+      (cappedByManufacturer ? `<br><span style="font-size:11.5px;">⚠️ Ограничено сроком производителя</span>` : '');
   }
 
-  // === Быстрое добавление из «Нет на листе» (по индексу — безопасно для кавычек) ===
+  // === Быстрое добавление из «Нет на листе» ===
   function quickAddOpenByIdx(idx, withToday) {
     const name = (state.data.missingOpen || [])[idx];
     if (!name) return;
@@ -1651,7 +1888,6 @@
     toast('Добавлено без даты');
   }
 
-  // === Полное удаление позиции с листа (только Админ) ===
   function deleteItemFromSheet(type, row) {
     const list = type === 'open' ? state.data.open : state.data.closed;
     const item = list.find(i => i.row === row);
@@ -1668,15 +1904,11 @@
       state.data.closed.forEach(i => { if (i.row > row) i.row -= 1; });
       if (!state.data.missingClosed.includes(item.name)) state.data.missingClosed.push(item.name);
     }
-    enqueueAction(
-      { action: 'deleteItem', type, row, name: item.name },
-      item.name,
-      'Удалить позицию с листа'
-    );
+    enqueueAction({ action: 'deleteItem', type, row, name: item.name }, item.name, 'Удалить позицию с листа');
     toast('Позиция удалена с листа');
   }
 
-  // === Локальный расчёт + Очередь + Отмена (Undo) ===
+  // === Локальный расчёт (с учётом MIN для вскрытых) + Очередь + Undo ===
   function calcDaysLeft(expiryIso) {
     if (!expiryIso) return null;
     const exp = new Date(expiryIso + 'T00:00:00');
@@ -1687,8 +1919,7 @@
   function addDaysIso(startIso, days) {
     const d = new Date(startIso + 'T00:00:00');
     d.setDate(d.getDate() + Number(days));
-    const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, '0'), day = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
 
   function applyOpenLocal(row, newDate) {
@@ -1699,8 +1930,11 @@
       item.expiry = '';
       item.daysLeft = null;
     } else if (item.shelfLife) {
-      item.expiry = addDaysIso(newDate, item.shelfLife);
-      item.daysLeft = calcDaysLeft(item.expiry);
+      let exp = addDaysIso(newDate, item.shelfLife);
+      const prodExp = getManufacturerExpiry(item.name);
+      if (prodExp && prodExp < exp) exp = prodExp;
+      item.expiry = exp;
+      item.daysLeft = calcDaysLeft(exp);
     }
     markUpdated('open', item.name);
     saveCache();
@@ -1723,6 +1957,16 @@
       item.daysLeft = null;
     }
     markUpdated('closed', item.name);
+
+    // Пересчитываем связанную позицию во «Вскрытых», если она есть
+    const openMatch = state.data.open.find(o => normName(o.name) === normName(item.name));
+    if (openMatch && openMatch.date && openMatch.shelfLife) {
+      let openExp = addDaysIso(openMatch.date, openMatch.shelfLife);
+      if (item.expiry && item.expiry < openExp) openExp = item.expiry;
+      openMatch.expiry = openExp;
+      openMatch.daysLeft = calcDaysLeft(openExp);
+    }
+
     saveCache();
     return item;
   }
@@ -1732,12 +1976,7 @@
     if (!item) return;
     const prevDate = item.date || '';
     applyOpenLocal(row, date);
-    enqueueAction(
-      { action: 'updateOpen', row, name: item.name, date },
-      item.name,
-      queueSub,
-      `open:${item.name}`
-    );
+    enqueueAction({ action: 'updateOpen', row, name: item.name, date }, item.name, queueSub, `open:${item.name}`);
     toast(toastLabel, () => {
       applyOpenLocal(row, prevDate);
       enqueueAction(
@@ -1758,17 +1997,13 @@
     applyClosedLocal(row, prodDate, manualExpiry);
     enqueueAction(
       { action: 'updateClosed', row, name: item.name, prodDate, manualExpiry },
-      item.name,
-      queueSub,
-      `closed:${item.name}`
+      item.name, queueSub, `closed:${item.name}`
     );
     toast(toastLabel, () => {
       applyClosedLocal(row, prevProd, prevExp);
       enqueueAction(
         { action: 'updateClosed', row, name: item.name, prodDate: prevProd, manualExpiry: prevExp },
-        item.name,
-        'Отмена изменения даты производителя',
-        `closed:${item.name}`
+        item.name, 'Отмена изменения даты производителя', `closed:${item.name}`
       );
       toast('Действие отменено');
     });
@@ -1800,17 +2035,17 @@
 
   function closeModal(e) {
     if (!e || e.target.id === 'modal-backdrop') {
+      stopScanner();
       document.getElementById('modal-backdrop').classList.add('hidden');
       wheelCtx = null;
     }
   }
 
-  // === Модальное окно «Вскрытые» с барабаном и живым расчётом ===
   function openEditOpenModal(row) {
     const item = state.data.open.find(i => i.row === row);
     if (!item) return;
     const isAdmin = state.role === 'admin';
-    wheelCtx = { type: 'open', id: 'w-open', shelfLife: item.shelfLife };
+    wheelCtx = { type: 'open', id: 'w-open', shelfLife: item.shelfLife, name: item.name };
     showModal(`
       <h2>${esc(item.name)}</h2>
       <div class="quick-dates">
@@ -1835,22 +2070,24 @@
     setOpenDateWithUndo(row, date, 'Сохранено', `Дата вскрытия: ${fmtDate(date)}`);
   }
 
-  // === Модальное окно «От производителя» с барабаном, живым расчётом и очисткой ===
   let closedModalState = { mode: 'prod', prodDate: '', manualExpiry: '' };
 
-  function openClosedModal(row) {
+  function openClosedModal(row, gs1Prod = '', gs1Exp = '') {
     const item = state.data.closed.find(i => i.row === row);
     if (!item) return;
     const isAdmin = state.role === 'admin';
     const hasDates = !!(item.prodDate || item.manualExpiry);
-    wheelCtx = { type: 'closed', id: 'w-closed', shelfLife: item.shelfLife };
+    const hasGs1Date = !!(gs1Prod || gs1Exp);
+
+    wheelCtx = { type: 'closed', id: 'w-closed', shelfLife: item.shelfLife, name: item.name };
     closedModalState = {
-      mode: item.manualExpiry ? 'exp' : 'prod',
-      prodDate: item.prodDate || '',
-      manualExpiry: item.manualExpiry || ''
+      mode: gs1Exp ? 'exp' : (gs1Prod ? 'prod' : (item.manualExpiry ? 'exp' : 'prod')),
+      prodDate: gs1Prod || item.prodDate || '',
+      manualExpiry: gs1Exp || item.manualExpiry || ''
     };
     showModal(`
       <h2>${esc(item.name)}</h2>
+      ${hasGs1Date ? `<div class="gs1-badge">✅ Дата считана из штрих-кода</div>` : ''}
       <div class="seg-tabs">
         <button id="seg-prod" class="seg-btn ${closedModalState.mode==='prod'?'active':''}" onclick="switchClosedMode('prod')">Дата производства</button>
         <button id="seg-exp" class="seg-btn ${closedModalState.mode==='exp'?'active':''}" onclick="switchClosedMode('exp')">Годен до</button>
@@ -1879,17 +2116,48 @@
     setWheelDate('w-closed', initial || todayIso(), true);
   }
 
-  function saveClosedModal(row) {
+  // Сохранение «От производителя» с защитой FIFO от затирания ближней партии
+  function saveClosedModal(row, forceOverwrite = false) {
+    const item = state.data.closed.find(i => i.row === row);
+    if (!item) return;
+
     const picked = getWheelDate('w-closed');
     const prodDate = closedModalState.mode === 'prod' ? picked : '';
     const manualExpiry = closedModalState.mode === 'exp' ? picked : '';
+
+    let newExpiry = manualExpiry;
+    if (!newExpiry && prodDate && item.shelfLife) {
+      newExpiry = addDaysIso(prodDate, item.shelfLife);
+    }
+
+    if (!forceOverwrite && item.expiry && newExpiry && newExpiry > item.expiry) {
+      showModal(`
+        <h2>⚠️ Внимание: более ранняя партия</h2>
+        <div class="fifo-box">
+          Сейчас в учёте активна партия со сроком до <b>${fmtDate(item.expiry)}</b>.<br><br>
+          Вы пытаетесь записать более поздний срок (<b>${fmtDate(newExpiry)}</b>).
+          Если старая партия ещё есть на складе — не перезаписывайте её.
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <button class="btn-primary btn-full" onclick="closeModal()">Оставить ${fmtDate(item.expiry)}</button>
+          <button class="btn-danger btn-full" onclick="confirmClosedOverwrite(${row}, '${esc(prodDate)}', '${esc(manualExpiry)}')">Старая кончилась — заменить на ${fmtDate(newExpiry)}</button>
+        </div>
+      `);
+      return;
+    }
+
     closeModal();
     setClosedDateWithUndo(
-      row,
-      prodDate,
-      manualExpiry,
-      'Сохранено',
+      row, prodDate, manualExpiry, 'Сохранено',
       manualExpiry ? `Годен до: ${fmtDate(manualExpiry)}` : `Произв.: ${fmtDate(prodDate)}`
+    );
+  }
+
+  function confirmClosedOverwrite(row, prodDate, manualExpiry) {
+    closeModal();
+    setClosedDateWithUndo(
+      row, prodDate, manualExpiry, 'Партия заменена',
+      manualExpiry ? `Замена (до ${fmtDate(manualExpiry)})` : `Замена (произв. ${fmtDate(prodDate)})`
     );
   }
 
@@ -1924,23 +2192,13 @@
     if (type === 'open') {
       const date = document.getElementById('m-date').value;
       state.data.missingOpen = (state.data.missingOpen || []).filter(n => normName(n) !== normName(name));
-      enqueueAction(
-        { action: 'addOpen', name, date },
-        name,
-        `Добавить во вскрытые (${fmtDate(date)})`,
-        `open:${name}`
-      );
+      enqueueAction({ action: 'addOpen', name, date }, name, `Добавить во вскрытые (${fmtDate(date)})`, `open:${name}`);
       toast('Добавлено');
     } else {
       const prodDate = document.getElementById('m-prod').value;
       const manualExpiry = document.getElementById('m-exp').value;
       state.data.missingClosed = (state.data.missingClosed || []).filter(n => normName(n) !== normName(name));
-      enqueueAction(
-        { action: 'addClosed', name, prodDate, manualExpiry },
-        name,
-        'Добавить в «От производителя»',
-        `closed:${name}`
-      );
+      enqueueAction({ action: 'addClosed', name, prodDate, manualExpiry }, name, 'Добавить в «От производителя»', `closed:${name}`);
       toast('Добавлено');
     }
   }
@@ -1967,20 +2225,19 @@
 
     if (row) {
       const localItem = state.data.catalog.find(i => i.row === row);
-      if (localItem) {
-        localItem.name = name;
-        localItem.closedDays = closedDays;
-        localItem.openDays = openDays;
-      }
+      if (localItem) { localItem.name = name; localItem.closedDays = closedDays; localItem.openDays = openDays; }
     } else {
-      state.data.catalog.push({ row: null, name, closedDays, openDays });
+      state.data.catalog.push({ row: null, name, closedDays, openDays, barcodes: [] });
     }
 
     state.data.open.filter(i => normName(i.name) === normName(name)).forEach(item => {
       item.shelfLife = openDays ? Number(openDays) : '';
       if (item.date && item.shelfLife) {
-        item.expiry = addDaysIso(item.date, item.shelfLife);
-        item.daysLeft = calcDaysLeft(item.expiry);
+        let exp = addDaysIso(item.date, item.shelfLife);
+        const prodExp = getManufacturerExpiry(item.name);
+        if (prodExp && prodExp < exp) exp = prodExp;
+        item.expiry = exp;
+        item.daysLeft = calcDaysLeft(exp);
       }
     });
 
@@ -1994,8 +2251,7 @@
 
     enqueueAction(
       { action: 'saveCatalog', row, name, closedDays, openDays },
-      name,
-      `Справочник: произв. ${closedDays || '—'} / вскр. ${openDays || '—'} дн.`
+      name, `Справочник: произв. ${closedDays || '—'} / вскр. ${openDays || '—'} дн.`
     );
     toast('Справочник обновлён');
   }
@@ -2008,7 +2264,6 @@
     navigator.serviceWorker.register('./sw.js');
   }
 
-  // Автозапуск: если уже был PIN, но имени ещё нет (после обновления) — попросим ввести имя 1 раз
   if (state.pin && state.userName) {
     login(state.pin, state.userName, true);
   } else if (state.pin) {
