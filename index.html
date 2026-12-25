@@ -198,6 +198,10 @@
       background: var(--gray-bg); color: var(--gray-text);
       border: 1px solid var(--border);
     }
+    .barcode-spec-tag {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 10.5px; color: var(--primary); font-weight: 600;
+    }
     .barcode-del {
       background: none; color: var(--danger); padding: 0 2px;
       font-size: 12px; line-height: 1; font-weight: 700; cursor: pointer;
@@ -251,6 +255,30 @@
     }
     .modal-actions { display: flex; gap: 8px; margin-top: 14px; }
     .modal-actions button { flex: 1; padding: 12px; }
+
+    /* Блок редактирования срока (Дни / Мес.) */
+    .shelf-override-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 10px; border-radius: 10px; background: var(--bg);
+      border: 1px solid var(--border); margin-bottom: 10px; font-size: 12.5px;
+    }
+    .shelf-override-editor {
+      display: flex; align-items: center; gap: 6px;
+      padding: 8px 10px; border-radius: 10px; background: var(--bg);
+      border: 1px solid var(--primary); margin-bottom: 10px;
+    }
+    .shelf-override-editor input {
+      width: 72px; padding: 7px 8px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--input-bg); color: var(--text); font-size: 14px; font-weight: 600; text-align: center;
+    }
+    .unit-toggle {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 3px;
+      background: var(--card); padding: 2px; border-radius: 8px; border: 1px solid var(--border);
+    }
+    .unit-btn {
+      padding: 6px 8px; font-size: 12px; border-radius: 6px; background: transparent; color: var(--muted);
+    }
+    .unit-btn.active { background: var(--primary); color: #fff; }
 
     /* Полноэкранный сканер */
     #scanner-overlay {
@@ -321,7 +349,7 @@
     #scan-sheet-content {
       background: var(--card); color: var(--text); width: 100%; max-width: 540px;
       border-radius: 18px 18px 0 0; padding: 18px 18px 26px;
-      max-height: 85vh; overflow-y: auto; border-top: 1px solid var(--border);
+      max-height: 88vh; overflow-y: auto; border-top: 1px solid var(--border);
     }
 
     .fifo-box {
@@ -337,7 +365,7 @@
       font-size: 12.5px; margin-bottom: 10px; border: 1px solid var(--border);
     }
 
-    /* Очередь и админ-списки в модалке */
+    /* Очередь и админ-списки */
     .queue-item {
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
       padding: 10px 12px; border-radius: 12px; background: var(--bg);
@@ -367,7 +395,7 @@
     /* Барабан */
     .seg-tabs {
       display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
-      background: var(--bg); padding: 4px; border-radius: 12px; margin-bottom: 12px;
+      background: var(--bg); padding: 4px; border-radius: 12px; margin-bottom: 10px;
       border: 1px solid var(--border);
     }
     .seg-btn {
@@ -380,11 +408,11 @@
     .quick-dates button { flex: 1; padding: 7px 8px; font-size: 12px; }
 
     .wheel-wrap {
-  position: relative; display: grid; grid-template-columns: 0.8fr 1.9fr 1fr;
-  height: 160px; background: var(--bg); border-radius: 14px;
-  border: 1px solid var(--border); overflow: hidden; margin-bottom: 10px;
-  user-select: none;
-}
+      position: relative; display: grid; grid-template-columns: 0.8fr 1.9fr 1fr;
+      height: 160px; background: var(--bg); border-radius: 14px;
+      border: 1px solid var(--border); overflow: hidden; margin-bottom: 10px;
+      user-select: none;
+    }
     .wheel-highlight {
       position: absolute; left: 6px; right: 6px; top: 60px; height: 40px;
       background: var(--wheel-hl); border-radius: 10px; pointer-events: none;
@@ -398,7 +426,7 @@
     .wheel-col::-webkit-scrollbar { display: none; }
     .wheel-item {
       height: 40px; line-height: 40px; scroll-snap-align: center;
-      font-size: 16px; font-weight: 600; color: var(--text); cursor: pointer;
+      font-size: 15px; font-weight: 600; color: var(--text); cursor: pointer;
     }
 
     .wheel-preview {
@@ -648,6 +676,53 @@
     const digits = String(raw || '').replace(/\s+/g, '').replace(/[^0-9A-Za-z]/g, '');
     if (/^0\d{13}$/.test(digits)) return digits.slice(1);
     return digits;
+  }
+
+  // Приведение штрих-кода (строка из старого кэша или объект) к единому формату
+  function normBarcodeObj(b) {
+    if (!b) return null;
+    if (typeof b === 'string') return { code: normalizeBarcode(b), closedSpec: '', openSpec: '' };
+    return {
+      code: normalizeBarcode(b.code),
+      closedSpec: String(b.closedSpec || ''),
+      openSpec: String(b.openSpec || '')
+    };
+  }
+
+  function getCatalogBarcodes(catItem) {
+    if (!catItem || !Array.isArray(catItem.barcodes)) return [];
+    return catItem.barcodes.map(normBarcodeObj).filter(x => x && x.code);
+  }
+
+  function parseSpec(spec) {
+    const m = String(spec || '').trim().toLowerCase().match(/^(\d+)([dm])$/);
+    if (!m) return null;
+    const val = Number(m[1]);
+    return val > 0 ? { val, unit: m[2] } : null;
+  }
+
+  function fmtSpec(spec) {
+    const p = parseSpec(spec);
+    if (!p) return '';
+    return `${p.val} ${p.unit === 'm' ? 'мес.' : 'дн.'}`;
+  }
+
+  function addDurationIso(startIso, val, unit) {
+    const d = new Date(startIso + 'T00:00:00');
+    if (unit === 'm') {
+      const origDay = d.getDate();
+      d.setMonth(d.getMonth() + Number(val));
+      if (d.getDate() < origDay) d.setDate(0);
+    } else {
+      d.setDate(d.getDate() + Number(val));
+    }
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  function diffDaysIso(startIso, endIso) {
+    const a = new Date(startIso + 'T00:00:00');
+    const b = new Date(endIso + 'T00:00:00');
+    return Math.round((b - a) / 86400000);
   }
 
   function parseScannedCode(rawText) {
@@ -1204,6 +1279,7 @@
           </div>
           <div class="card-meta">
             <span>Вскрыто: ${fmtDate(item.date)}</span>
+            ${item.customShelfLife ? `<span>Свой срок: <b>${item.customShelfLife} дн.</b></span>` : ''}
             <span>Годен до: <b>${fmtDate(item.expiry)}</b></span>
           </div>
           <div class="card-actions hot-row">
@@ -1288,6 +1364,7 @@
     if (!list.length) html += `<div class="empty">Ничего не найдено</div>`;
     list.forEach(item => {
       const upd = isUpdated('open', item.name);
+      const effDays = item.customShelfLife || item.shelfLife;
       html += `
         <div class="${cardClass(item.daysLeft, 3, upd)}">
           <div class="card-top">
@@ -1298,7 +1375,7 @@
             </div>
           </div>
           <div class="card-meta">
-            <span>Срок: ${item.shelfLife || '—'} дн.</span>
+            <span>Срок: ${effDays || '—'} дн.${item.customShelfLife ? ' (свой)' : ''}</span>
             <span>Вскрыто: ${fmtDate(item.date)}</span>
             <span>До: <b>${fmtDate(item.expiry)}</b></span>
           </div>
@@ -1388,9 +1465,9 @@
     const isAdmin = state.role === 'admin';
     const canBind = isAdmin || state.canBind;
 
-    const allWithIdx = (state.data.catalog || []).map((item, idx) => ({ item, idx }));
-    const noCodeCount = allWithIdx.filter(({ item }) => !isPfItem(item.name) && (!item.barcodes || item.barcodes.length === 0)).length;
-    const withCodeCount = allWithIdx.filter(({ item }) => item.barcodes && item.barcodes.length > 0).length;
+    const allWithIdx = (state.data.catalog || []).map((item, idx) => ({ item, idx, codes: getCatalogBarcodes(item) }));
+    const noCodeCount = allWithIdx.filter(({ item, codes }) => !isPfItem(item.name) && codes.length === 0).length;
+    const withCodeCount = allWithIdx.filter(({ codes }) => codes.length > 0).length;
 
     let html = `
       <div class="filters">
@@ -1403,23 +1480,22 @@
       html += `<button class="btn-primary btn-full" style="margin-bottom:12px;" onclick="openCatalogModal()">+ Новая позиция в справочник</button>`;
     }
 
-    let list = allWithIdx.filter(({ item }) => {
+    let list = allWithIdx.filter(({ item, codes }) => {
       if (!q) return true;
-      return item.name.toLowerCase().includes(q) || (item.barcodes || []).some(b => b.toLowerCase().includes(q));
+      return item.name.toLowerCase().includes(q) || codes.some(b => b.code.toLowerCase().includes(q));
     });
 
     if (state.catalogFilter === 'nocode') {
-      list = list.filter(({ item }) => !isPfItem(item.name) && (!item.barcodes || item.barcodes.length === 0));
+      list = list.filter(({ item, codes }) => !isPfItem(item.name) && codes.length === 0);
     } else if (state.catalogFilter === 'withcode') {
-      list = list.filter(({ item }) => item.barcodes && item.barcodes.length > 0);
+      list = list.filter(({ codes }) => codes.length > 0);
     }
 
     if (!list.length) {
       html += `<div class="empty">${state.catalogFilter === 'nocode' && !q ? 'У всех товаров (кроме ПФ) уже есть штрих-коды 👍' : 'Ничего не найдено'}</div>`;
     }
 
-    list.forEach(({ item, idx }) => {
-      const codes = item.barcodes || [];
+    list.forEach(({ item, idx, codes }) => {
       html += `
         <div class="card">
           <div class="card-top">
@@ -1435,11 +1511,18 @@
           </div>
           ${codes.length ? `
             <div class="barcode-list">
-              ${codes.map((c, cIdx) => `
-                <span class="barcode-pill">
-                  <span>📷 ${esc(c)}</span>
-                  ${canBind ? `<button class="barcode-del" onclick="removeBarcodeByIdx(${idx}, ${cIdx})" title="Удалить штрих-код">✕</button>` : ''}
-                </span>`).join('')}
+              ${codes.map((b, cIdx) => {
+                const tags = [
+                  b.closedSpec ? `произв:${fmtSpec(b.closedSpec)}` : '',
+                  b.openSpec ? `вскр:${fmtSpec(b.openSpec)}` : ''
+                ].filter(Boolean).join(', ');
+                return `
+                  <span class="barcode-pill">
+                    <span>📷 ${esc(b.code)}</span>
+                    ${tags ? `<span class="barcode-spec-tag">(${esc(tags)})</span>` : ''}
+                    ${canBind ? `<button class="barcode-del" onclick="removeBarcodeByIdx(${idx}, ${cIdx})" title="Удалить штрих-код">✕</button>` : ''}
+                  </span>`;
+              }).join('')}
             </div>` : ''}
         </div>`;
     });
@@ -1449,19 +1532,40 @@
 
   function removeBarcodeByIdx(catIdx, codeIdx) {
     const item = (state.data.catalog || [])[catIdx];
-    if (!item || !Array.isArray(item.barcodes)) return;
-    const code = item.barcodes[codeIdx];
-    if (!code) return;
-    if (!confirm(`Удалить штрих-код ${code} у «${item.name}»?`)) return;
+    if (!item) return;
+    const codes = getCatalogBarcodes(item);
+    const target = codes[codeIdx];
+    if (!target) return;
+    if (!confirm(`Удалить штрих-код ${target.code} у «${item.name}»?`)) return;
 
-    item.barcodes = item.barcodes.filter((_, i) => i !== codeIdx);
+    item.barcodes = codes.filter((_, i) => i !== codeIdx);
     saveCache();
     enqueueAction(
-      { action: 'unbindBarcode', name: item.name, barcode: code },
+      { action: 'unbindBarcode', name: item.name, barcode: target.code },
       item.name,
-      `Удаление штрих-кода ${code}`
+      `Удаление штрих-кода ${target.code}`
     );
-    toast(`Код ${code} удалён`);
+    toast(`Код ${target.code} удалён`);
+  }
+
+  function upsertLocalBarcodeSpec(itemName, code, closedSpec, openSpec) {
+    if (!code) return;
+    const cat = state.data.catalog.find(c => normName(c.name) === normName(itemName));
+    if (!cat) return;
+    const list = getCatalogBarcodes(cat);
+    const idx = list.findIndex(b => b.code === code);
+    if (idx === -1) {
+      list.push({ code, closedSpec: closedSpec || '', openSpec: openSpec || '' });
+    } else {
+      if (closedSpec !== undefined) list[idx].closedSpec = closedSpec;
+      if (openSpec !== undefined) list[idx].openSpec = openSpec;
+    }
+    cat.barcodes = list;
+    saveCache();
+    const payload = { action: 'bindBarcode', name: cat.name, barcode: code };
+    if (closedSpec !== undefined) payload.closedSpec = closedSpec;
+    if (openSpec !== undefined) payload.openSpec = openSpec;
+    enqueueAction(payload, cat.name, `Срок для штрих-кода ${code}`);
   }
 
   // ============================================================================
@@ -1471,7 +1575,7 @@
   let camCaps = null;
   let torchOn = false;
   let zoomLevel = 1;
-  let focusMode = 'continuous'; // 'continuous' | 'manual'
+  let focusMode = 'continuous';
   let scanLock = false;
   let directBindTarget = null;
 
@@ -1553,20 +1657,15 @@
       camCaps = html5Qr.getRunningTrackCapabilities() || {};
       if (camCaps.torch) {
         const b = document.getElementById('torch-btn');
-        b.classList.remove('hidden');
-        b.classList.remove('active');
+        b.classList.remove('hidden'); b.classList.remove('active');
       }
       if (camCaps.zoom && camCaps.zoom.max > 1) {
         const b = document.getElementById('zoom-btn');
-        b.textContent = '🔎 1x';
-        b.classList.remove('hidden');
-        b.classList.remove('active');
+        b.textContent = '🔎 1x'; b.classList.remove('hidden'); b.classList.remove('active');
       }
       if (Array.isArray(camCaps.focusMode) && camCaps.focusMode.length > 1) {
         const b = document.getElementById('focus-btn');
-        b.textContent = '🎯 Авто';
-        b.classList.remove('hidden');
-        b.classList.remove('active');
+        b.textContent = '🎯 Авто'; b.classList.remove('hidden'); b.classList.remove('active');
         if (camCaps.focusMode.includes('continuous')) {
           html5Qr.applyVideoConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
         }
@@ -1576,7 +1675,7 @@
         sl.min = camCaps.focusDistance.min || 0;
         sl.max = camCaps.focusDistance.max || 1;
         sl.step = camCaps.focusDistance.step || 0.05;
-        sl.value = (sl.min + sl.max) / 2;
+        sl.value = (Number(sl.min) + Number(sl.max)) / 2;
       }
     } catch (e) {}
   }
@@ -1616,9 +1715,7 @@
         focusMode = nextMode;
         b.textContent = nextMode === 'manual' ? '🎯 Ручной' : '🎯 По тапу';
         b.classList.add('active');
-        if (nextMode === 'manual' && camCaps.focusDistance) {
-          sliderWrap.classList.remove('hidden');
-        }
+        if (nextMode === 'manual' && camCaps.focusDistance) sliderWrap.classList.remove('hidden');
       } catch (e) {}
     } else {
       try {
@@ -1692,7 +1789,14 @@
     }
   }
 
-  // Ручной ввод последних цифр штрих-кода (кнопка ⌨️)
+  function findCatalogByBarcode(code) {
+    for (const c of (state.data.catalog || [])) {
+      const found = getCatalogBarcodes(c).find(b => b.code === code);
+      if (found) return { cat: c, barcodeObj: found };
+    }
+    return null;
+  }
+
   function openManualBarcodeSheet() {
     pauseCameraForSheet();
     showScanSheet(`
@@ -1721,12 +1825,14 @@
     const digits = normalizeBarcode(raw);
     if (digits.length < 4) return toast('Введите минимум 4 цифры');
 
-    const matches = state.data.catalog.filter(c =>
-      Array.isArray(c.barcodes) && c.barcodes.some(b => b.endsWith(digits) || b === digits)
-    );
+    const matches = [];
+    for (const c of (state.data.catalog || [])) {
+      const b = getCatalogBarcodes(c).find(x => x.code.endsWith(digits) || x.code === digits);
+      if (b) matches.push({ cat: c, barcodeObj: b });
+    }
 
     if (matches.length === 1) {
-      routeScannedInOverlay(matches[0].name, { code: digits, prodDate: '', expiryDate: '', isGs1: false });
+      routeScannedInOverlay(matches[0].cat.name, { code: matches[0].barcodeObj.code, prodDate: '', expiryDate: '', isGs1: false }, matches[0].barcodeObj);
       return;
     }
     if (matches.length > 1) {
@@ -1738,8 +1844,8 @@
         <div style="display:flex; flex-direction:column; gap:8px;">
           ${matches.map(m => `
             <button class="btn-light btn-full" style="text-align:left;"
-                    onclick="routeScannedInOverlay('${esc(m.name).replace(/'/g, "\\'")}', {code:'${esc(digits)}', prodDate:'', expiryDate:'', isGs1:false})">
-              ${esc(m.name)}
+                    onclick="routeScannedByCode('${esc(m.cat.name).replace(/'/g, "\\'")}', '${esc(m.barcodeObj.code)}')">
+              ${esc(m.cat.name)}
             </button>`).join('')}
         </div>
       `);
@@ -1747,6 +1853,11 @@
     }
 
     openBindBarcodeSheet({ code: digits, prodDate: '', expiryDate: '', isGs1: false });
+  }
+
+  function routeScannedByCode(name, code) {
+    const hit = findCatalogByBarcode(code);
+    routeScannedInOverlay(name, { code, prodDate: '', expiryDate: '', isGs1: false }, hit ? hit.barcodeObj : null);
   }
 
   function onBarcodeScanned(decodedText) {
@@ -1761,49 +1872,35 @@
       return;
     }
 
-    // Режим прямой привязки с карточки Справочника
     if (directBindTarget) {
       const targetName = directBindTarget;
       const targetCat = state.data.catalog.find(c => normName(c.name) === normName(targetName));
-      if (!targetCat) {
-        toast('Товар не найден');
-        closeScannerOverlay();
-        return;
-      }
-      const existingOwner = state.data.catalog.find(c =>
-        Array.isArray(c.barcodes) && c.barcodes.includes(parsed.code)
-      );
-      if (existingOwner) {
-        if (normName(existingOwner.name) === normName(targetCat.name)) {
+      if (!targetCat) { toast('Товар не найден'); closeScannerOverlay(); return; }
+
+      const existing = findCatalogByBarcode(parsed.code);
+      if (existing) {
+        if (normName(existing.cat.name) === normName(targetCat.name)) {
           toast('Этот код уже привязан к этому товару');
           closeScannerOverlay();
           return;
         }
-        if (!confirm(`Код ${parsed.code} уже привязан к «${existingOwner.name}». Привязать также к «${targetCat.name}»?`)) {
+        if (!confirm(`Код ${parsed.code} уже привязан к «${existing.cat.name}». Привязать также к «${targetCat.name}»?`)) {
           closeScanSheet();
           return;
         }
       }
-      if (!Array.isArray(targetCat.barcodes)) targetCat.barcodes = [];
-      if (!targetCat.barcodes.includes(parsed.code)) targetCat.barcodes.push(parsed.code);
-      saveCache();
-      enqueueAction(
-        { action: 'bindBarcode', name: targetCat.name, barcode: parsed.code },
-        targetCat.name, `Привязка штрих-кода ${parsed.code}`
-      );
+      upsertLocalBarcodeSpec(targetCat.name, parsed.code, undefined, undefined);
       toast(`Код ${parsed.code} привязан`);
       closeScannerOverlay();
       return;
     }
 
-    const catItem = state.data.catalog.find(c =>
-      Array.isArray(c.barcodes) && c.barcodes.includes(parsed.code)
-    );
-    if (!catItem) {
+    const hit = findCatalogByBarcode(parsed.code);
+    if (!hit) {
       openBindBarcodeSheet(parsed);
       return;
     }
-    routeScannedInOverlay(catItem.name, parsed);
+    routeScannedInOverlay(hit.cat.name, parsed, hit.barcodeObj);
   }
 
   let pendingScanForBind = null;
@@ -1860,26 +1957,19 @@
     const parsed = pendingScanForBind;
     pendingScanForBind = null;
 
-    if (!Array.isArray(cat.barcodes)) cat.barcodes = [];
-    if (!cat.barcodes.includes(parsed.code)) cat.barcodes.push(parsed.code);
-    saveCache();
-
-    enqueueAction(
-      { action: 'bindBarcode', name: cat.name, barcode: parsed.code },
-      cat.name, `Привязка штрих-кода ${parsed.code}`
-    );
+    upsertLocalBarcodeSpec(cat.name, parsed.code, undefined, undefined);
     toast('Штрих-код привязан');
-    routeScannedInOverlay(cat.name, parsed);
+    routeScannedInOverlay(cat.name, parsed, { code: parsed.code, closedSpec: '', openSpec: '' });
   }
 
-  function routeScannedInOverlay(name, parsed) {
+  function routeScannedInOverlay(name, parsed, barcodeObj) {
     const key = normName(name);
     const openItem = state.data.open.find(i => normName(i.name) === key);
     const closedItem = state.data.closed.find(i => normName(i.name) === key);
 
     if (state.scanMode === 'closed') {
       if (closedItem) {
-        openClosedSheetInOverlay(closedItem.row, parsed.prodDate, parsed.expiryDate);
+        openClosedSheetInOverlay(closedItem.row, parsed.prodDate, parsed.expiryDate, barcodeObj);
       } else {
         showScanSheet(`
           <div class="modal-head">
@@ -1891,16 +1981,15 @@
           </p>
           <div class="modal-actions">
             <button class="btn-light" onclick="closeScanSheet()">К камере</button>
-            ${openItem ? `<button class="btn-ok" onclick="openOpenSheetInOverlay(${openItem.row})">Открыть во «Вскрытых»</button>` : ''}
+            ${openItem ? `<button class="btn-ok" onclick="openOpenSheetInOverlay(${openItem.row}, false, '${esc(barcodeObj ? barcodeObj.code : '')}')">Открыть во «Вскрытых»</button>` : ''}
           </div>
         `);
       }
       return;
     }
 
-    // Режим «Вскрытые»
     if (openItem) {
-      openOpenSheetInOverlay(openItem.row);
+      openOpenSheetInOverlay(openItem.row, false, barcodeObj ? barcodeObj.code : '');
     } else {
       showScanSheet(`
         <div class="modal-head">
@@ -1918,14 +2007,115 @@
     }
   }
 
-  function openClosedSheetInOverlay(row, gs1Prod = '', gs1Exp = '') {
+  // ============================================================================
+  // РЕДАКТИРОВАНИЕ СРОКА (ДНИ / МЕСЯЦЫ) НАД БАРАБАНОМ
+  // ============================================================================
+  function buildShelfOverrideHtml(wheelId) {
+    return `<div id="${wheelId}-shelf-wrap"></div>`;
+  }
+
+  function renderShelfOverride(wheelId) {
+    const wrap = document.getElementById(`${wheelId}-shelf-wrap`);
+    if (!wrap || !wheelCtx || wheelCtx.id !== wheelId) return;
+
+    // Для «От производителя» в режиме «Годен до» блок срока не нужен
+    if (wheelCtx.type === 'closed' && closedModalState.mode === 'exp') {
+      wrap.innerHTML = '';
+      return;
+    }
+
+    const val = wheelCtx.overrideVal;
+    const unit = wheelCtx.overrideUnit || 'd';
+    const isCustom = wheelCtx.isCustom;
+    const srcLabel = wheelCtx.sourceLabel || 'справочник';
+
+    if (!wheelCtx.editingShelf) {
+      const valText = val ? `<b>${val} ${unit === 'm' ? 'мес.' : 'дн.'}</b> (${srcLabel})` : '<b>не указан</b>';
+      wrap.innerHTML = `
+        <div class="shelf-override-bar">
+          <span>Срок: ${valText}</span>
+          <button class="btn-light" style="padding:5px 9px; font-size:12px;" onclick="toggleShelfEdit('${wheelId}', true)">✏️ Изменить</button>
+        </div>`;
+    } else {
+      wrap.innerHTML = `
+        <div class="shelf-override-editor">
+          <input id="${wheelId}-shelf-num" type="number" inputmode="numeric" min="1" value="${val || ''}"
+                 placeholder="Число" oninput="onShelfInput('${wheelId}', this.value)" />
+          <div class="unit-toggle">
+            <button class="unit-btn ${unit==='d'?'active':''}" onclick="setShelfUnit('${wheelId}', 'd')">Дни</button>
+            <button class="unit-btn ${unit==='m'?'active':''}" onclick="setShelfUnit('${wheelId}', 'm')">Мес.</button>
+          </div>
+          ${isCustom ? `<button class="btn-light" style="padding:6px 8px; font-size:11.5px;" onclick="resetShelfOverride('${wheelId}')" title="Вернуть из справочника">Сброс</button>` : ''}
+          <button class="btn-primary" style="padding:6px 10px; font-size:12px;" onclick="toggleShelfEdit('${wheelId}', false)">Готово</button>
+        </div>`;
+    }
+  }
+
+  function toggleShelfEdit(wheelId, editing) {
+    if (!wheelCtx || wheelCtx.id !== wheelId) return;
+    wheelCtx.editingShelf = editing;
+    renderShelfOverride(wheelId);
+    if (editing) {
+      setTimeout(() => {
+        const inp = document.getElementById(`${wheelId}-shelf-num`);
+        if (inp) { inp.focus(); inp.select(); }
+      }, 30);
+    }
+  }
+
+  function onShelfInput(wheelId, rawVal) {
+    if (!wheelCtx || wheelCtx.id !== wheelId) return;
+    const n = Number(rawVal);
+    wheelCtx.overrideVal = n > 0 ? n : '';
+    wheelCtx.isCustom = true;
+    wheelCtx.userEditedShelf = true;
+    wheelCtx.sourceLabel = wheelCtx.barcodeCode ? 'штрих-код' : 'свой';
+    updateWheelPreview(wheelId);
+  }
+
+  function setShelfUnit(wheelId, unit) {
+    if (!wheelCtx || wheelCtx.id !== wheelId) return;
+    wheelCtx.overrideUnit = unit;
+    wheelCtx.isCustom = true;
+    wheelCtx.userEditedShelf = true;
+    wheelCtx.sourceLabel = wheelCtx.barcodeCode ? 'штрих-код' : 'свой';
+    renderShelfOverride(wheelId);
+    updateWheelPreview(wheelId);
+  }
+
+  function resetShelfOverride(wheelId) {
+    if (!wheelCtx || wheelCtx.id !== wheelId) return;
+    wheelCtx.overrideVal = wheelCtx.baseShelfLife || '';
+    wheelCtx.overrideUnit = 'd';
+    wheelCtx.isCustom = false;
+    wheelCtx.userEditedShelf = true;
+    wheelCtx.sourceLabel = 'справочник';
+    wheelCtx.editingShelf = false;
+    renderShelfOverride(wheelId);
+    updateWheelPreview(wheelId);
+  }
+
+  function openClosedSheetInOverlay(row, gs1Prod = '', gs1Exp = '', barcodeObj = null) {
     const item = state.data.closed.find(i => i.row === row);
     if (!item) return closeScanSheet();
     const hasGs1Date = !!(gs1Prod || gs1Exp);
+    const bSpec = barcodeObj && barcodeObj.closedSpec ? parseSpec(barcodeObj.closedSpec) : null;
 
-    wheelCtx = { type: 'closed', id: 'ws-closed', shelfLife: item.shelfLife, name: item.name };
+    wheelCtx = {
+      type: 'closed',
+      id: 'ws-closed',
+      name: item.name,
+      baseShelfLife: item.shelfLife,
+      overrideVal: bSpec ? bSpec.val : (item.shelfLife || ''),
+      overrideUnit: bSpec ? bSpec.unit : 'd',
+      isCustom: !!bSpec,
+      userEditedShelf: false,
+      editingShelf: false,
+      sourceLabel: bSpec ? 'штрих-код' : 'справочник',
+      barcodeCode: barcodeObj ? barcodeObj.code : ''
+    };
     closedModalState = {
-      mode: gs1Exp ? 'exp' : (gs1Prod ? 'prod' : (item.manualExpiry ? 'exp' : 'prod')),
+      mode: gs1Exp ? 'exp' : (gs1Prod ? 'prod' : (item.manualExpiry && !bSpec ? 'exp' : 'prod')),
       prodDate: gs1Prod || item.prodDate || '',
       manualExpiry: gs1Exp || item.manualExpiry || ''
     };
@@ -1942,6 +2132,7 @@
         <button id="seg-prod" class="seg-btn ${closedModalState.mode==='prod'?'active':''}" onclick="switchClosedMode('prod', 'ws-closed')">Дата производства</button>
         <button id="seg-exp" class="seg-btn ${closedModalState.mode==='exp'?'active':''}" onclick="switchClosedMode('exp', 'ws-closed')">Годен до</button>
       </div>
+      ${buildShelfOverrideHtml('ws-closed')}
       ${buildWheelHtml('ws-closed')}
       <div class="modal-actions">
         <button class="btn-light" onclick="closeScanSheet()">Отмена</button>
@@ -1949,23 +2140,47 @@
       </div>
     `);
     requestAnimationFrame(() => {
+      renderShelfOverride('ws-closed');
       const initial = closedModalState.mode === 'exp' ? closedModalState.manualExpiry : closedModalState.prodDate;
       setWheelDate('ws-closed', initial || todayIso(), false);
     });
+  }
+
+  function computeClosedSaveValues(wheelId, item) {
+    const picked = getWheelDate(wheelId);
+    let prodDate = '';
+    let manualExpiry = '';
+
+    if (closedModalState.mode === 'exp') {
+      manualExpiry = picked;
+    } else {
+      prodDate = picked;
+      if (wheelCtx && wheelCtx.isCustom && wheelCtx.overrideVal) {
+        // Считаем точную дату (с учётом календарных месяцев) и пишем в «Годен до вручную»
+        manualExpiry = addDurationIso(prodDate, wheelCtx.overrideVal, wheelCtx.overrideUnit || 'd');
+      }
+    }
+
+    let newExpiry = manualExpiry;
+    if (!newExpiry && prodDate && item.shelfLife) {
+      newExpiry = addDurationIso(prodDate, item.shelfLife, 'd');
+    }
+
+    if (wheelCtx && wheelCtx.barcodeCode && wheelCtx.userEditedShelf && closedModalState.mode === 'prod') {
+      const spec = wheelCtx.isCustom && wheelCtx.overrideVal
+        ? `${wheelCtx.overrideVal}${wheelCtx.overrideUnit || 'd'}`
+        : '';
+      upsertLocalBarcodeSpec(item.name, wheelCtx.barcodeCode, spec, undefined);
+    }
+
+    return { prodDate, manualExpiry, newExpiry };
   }
 
   function saveClosedSheetInOverlay(row, forceOverwrite = false) {
     const item = state.data.closed.find(i => i.row === row);
     if (!item) return closeScanSheet();
 
-    const picked = getWheelDate('ws-closed');
-    const prodDate = closedModalState.mode === 'prod' ? picked : '';
-    const manualExpiry = closedModalState.mode === 'exp' ? picked : '';
-
-    let newExpiry = manualExpiry;
-    if (!newExpiry && prodDate && item.shelfLife) {
-      newExpiry = addDaysIso(prodDate, item.shelfLife);
-    }
+    const { prodDate, manualExpiry, newExpiry } = computeClosedSaveValues('ws-closed', item);
 
     if (!forceOverwrite && item.expiry && newExpiry && newExpiry > item.expiry) {
       showScanSheet(`
@@ -1990,7 +2205,6 @@
   }
 
   function confirmClosedOverwriteInOverlay(row, prodDate, manualExpiry) {
-    const item = state.data.closed.find(i => i.row === row);
     setClosedDateWithUndo(
       row, prodDate, manualExpiry, `✓ Партия заменена`,
       manualExpiry ? `Замена (до ${fmtDate(manualExpiry)})` : `Замена (произв. ${fmtDate(prodDate)})`
@@ -1998,11 +2212,17 @@
     closeScanSheet();
   }
 
-  function openOpenSheetInOverlay(row, showWheel = false) {
+  function openOpenSheetInOverlay(row, showWheel = false, barcodeCode = '') {
     const item = state.data.open.find(i => i.row === row);
     if (!item) return closeScanSheet();
 
+    const hit = barcodeCode ? findCatalogByBarcode(barcodeCode) : null;
+    const bSpec = hit && hit.barcodeObj && hit.barcodeObj.openSpec ? parseSpec(hit.barcodeObj.openSpec) : null;
+
     if (!showWheel) {
+      const quickCustomDays = bSpec
+        ? (bSpec.unit === 'm' ? diffDaysIso(todayIso(0), addDurationIso(todayIso(0), bSpec.val, 'm')) : bSpec.val)
+        : '';
       showScanSheet(`
         <div class="modal-head">
           <h2>${esc(item.name)}</h2>
@@ -2010,35 +2230,82 @@
         </div>
         <div class="current-date-pill">
           Вскрыто: <b>${fmtDate(item.date)}</b> • Годен до: <b>${fmtDate(item.expiry)}</b>
+          ${bSpec ? `<br>Срок по штрих-коду: <b>${fmtSpec(hit.barcodeObj.openSpec)}</b>` : ''}
         </div>
         <div style="display:flex; flex-direction:column; gap:8px;">
-          <button class="btn-ok btn-full" onclick="setOpenToday(${row}); closeScanSheet();">Вскрыто сегодня</button>
-          <button class="btn-light btn-full" onclick="setOpenYesterday(${row}); closeScanSheet();">Вскрыто вчера</button>
-          <button class="btn-light btn-full" onclick="openOpenSheetInOverlay(${row}, true)">📅 Выбрать другую дату</button>
+          <button class="btn-ok btn-full" onclick="setOpenToday(${row}, ${quickCustomDays || 'null'}); closeScanSheet();">Вскрыто сегодня</button>
+          <button class="btn-light btn-full" onclick="setOpenYesterday(${row}, ${quickCustomDays || 'null'}); closeScanSheet();">Вскрыто вчера</button>
+          <button class="btn-light btn-full" onclick="openOpenSheetInOverlay(${row}, true, '${esc(barcodeCode)}')">📅 Другая дата / изменить срок</button>
           ${item.date ? `<button class="btn-danger btn-full" onclick="clearOpenDate(${row}); closeScanSheet();">Закончилось (очистить)</button>` : ''}
         </div>
       `);
       return;
     }
 
-    wheelCtx = { type: 'open', id: 'ws-open', shelfLife: item.shelfLife, name: item.name };
+    const initVal = bSpec ? bSpec.val : (item.customShelfLife || item.shelfLife || '');
+    const initUnit = bSpec ? bSpec.unit : 'd';
+    const isCustom = !!(bSpec || item.customShelfLife);
+
+    wheelCtx = {
+      type: 'open',
+      id: 'ws-open',
+      name: item.name,
+      baseShelfLife: item.shelfLife,
+      overrideVal: initVal,
+      overrideUnit: initUnit,
+      isCustom: isCustom,
+      userEditedShelf: false,
+      editingShelf: false,
+      sourceLabel: bSpec ? 'штрих-код' : (item.customShelfLife ? 'свой' : 'справочник'),
+      barcodeCode: barcodeCode || ''
+    };
     showScanSheet(`
       <div class="modal-head">
         <h2>${esc(item.name)}</h2>
         <button class="btn-light" style="padding:6px 10px;" onclick="closeScanSheet()">✕</button>
       </div>
+      ${buildShelfOverrideHtml('ws-open')}
       ${buildWheelHtml('ws-open')}
       <div class="modal-actions">
-        <button class="btn-light" onclick="openOpenSheetInOverlay(${row}, false)">Назад</button>
+        <button class="btn-light" onclick="openOpenSheetInOverlay(${row}, false, '${esc(barcodeCode)}')">Назад</button>
         <button class="btn-primary" onclick="saveOpenSheetInOverlay(${row})">Сохранить</button>
       </div>
     `);
-    requestAnimationFrame(() => setWheelDate('ws-open', item.date || todayIso(), false));
+    requestAnimationFrame(() => {
+      renderShelfOverride('ws-open');
+      setWheelDate('ws-open', item.date || todayIso(), false);
+    });
+  }
+
+  function computeOpenSaveValues(wheelId, item) {
+    const date = getWheelDate(wheelId);
+    let customShelfLife = '';
+    if (wheelCtx && wheelCtx.isCustom && wheelCtx.overrideVal) {
+      if (wheelCtx.overrideUnit === 'm') {
+        customShelfLife = diffDaysIso(date, addDurationIso(date, wheelCtx.overrideVal, 'm'));
+      } else {
+        customShelfLife = Number(wheelCtx.overrideVal);
+      }
+      if (item.shelfLife && Number(customShelfLife) === Number(item.shelfLife)) {
+        customShelfLife = '';
+      }
+    }
+
+    if (wheelCtx && wheelCtx.barcodeCode && wheelCtx.userEditedShelf) {
+      const spec = wheelCtx.isCustom && wheelCtx.overrideVal
+        ? `${wheelCtx.overrideVal}${wheelCtx.overrideUnit || 'd'}`
+        : '';
+      upsertLocalBarcodeSpec(item.name, wheelCtx.barcodeCode, undefined, spec);
+    }
+
+    return { date, customShelfLife };
   }
 
   function saveOpenSheetInOverlay(row) {
-    const date = getWheelDate('ws-open');
-    setOpenDateWithUndo(row, date, 'Сохранено', `Дата вскрытия: ${fmtDate(date)}`);
+    const item = state.data.open.find(i => i.row === row);
+    if (!item) return closeScanSheet();
+    const { date, customShelfLife } = computeOpenSaveValues('ws-open', item);
+    setOpenDateWithUndo(row, date, 'Сохранено', `Дата вскрытия: ${fmtDate(date)}`, customShelfLife);
     closeScanSheet();
   }
 
@@ -2226,8 +2493,12 @@
     }
   }
 
-  // === Барабан выбора даты + живой расчёт ===
-  const MONTHS = ['Янв (1)', 'Фев (2)', 'Мар (3)', 'Апр (4)', 'Май (5)', 'Июн (6)', 'Июл (7)', 'Авг (8)', 'Сен (9)', 'Окт (10)', 'Ноя (11)', 'Дек (12)'];
+  // === Барабан выбора даты с номерами месяцев + живой расчёт ===
+  const MONTHS = [
+    'Январь (1)', 'Февраль (2)', 'Март (3)', 'Апрель (4)',
+    'Май (5)', 'Июнь (6)', 'Июль (7)', 'Август (8)',
+    'Сентябрь (9)', 'Октябрь (10)', 'Ноябрь (11)', 'Декабрь (12)'
+  ];
   const YEARS = [2024, 2025, 2026, 2027, 2028, 2029, 2030, 2031, 2032];
   let wheelCtx = null;
   let wheelScrollRaf = null;
@@ -2303,14 +2574,17 @@
     let warnLimit = 3;
     let cappedByManufacturer = false;
 
+    const effVal = wheelCtx.overrideVal;
+    const effUnit = wheelCtx.overrideUnit || 'd';
+
     if (wheelCtx.type === 'open') {
       warnLimit = 3;
-      if (!wheelCtx.shelfLife) {
+      if (!effVal) {
         box.className = 'wheel-preview';
-        box.textContent = 'Срок хранения не указан в справочнике';
+        box.textContent = 'Срок хранения не указан';
         return;
       }
-      expiryIso = addDaysIso(picked, wheelCtx.shelfLife);
+      expiryIso = addDurationIso(picked, effVal, effUnit);
       const prodExp = getManufacturerExpiry(wheelCtx.name);
       if (prodExp && prodExp < expiryIso) {
         expiryIso = prodExp;
@@ -2321,12 +2595,12 @@
       if (closedModalState.mode === 'exp') {
         expiryIso = picked;
       } else {
-        if (!wheelCtx.shelfLife) {
+        if (!effVal) {
           box.className = 'wheel-preview';
-          box.textContent = 'Срок в справочнике не указан — переключите на «Годен до»';
+          box.textContent = 'Укажите срок выше или переключите на «Годен до»';
           return;
         }
-        expiryIso = addDaysIso(picked, wheelCtx.shelfLife);
+        expiryIso = addDurationIso(picked, effVal, effUnit);
         label = 'Расчёт «Годен до»';
       }
     }
@@ -2357,7 +2631,7 @@
     state.data.missingOpen = state.data.missingOpen.filter((_, i) => i !== idx);
     markUpdated('open', name);
     enqueueAction(
-      { action: 'addOpen', name, date },
+      { action: 'addOpen', name, date, customShelfLife: '' },
       name,
       withToday ? `Добавить (вскрыто ${fmtDate(date)})` : 'Добавить без даты',
       `open:${name}`
@@ -2412,21 +2686,17 @@
     return Math.round((exp - today) / 86400000);
   }
 
-  function addDaysIso(startIso, days) {
-    const d = new Date(startIso + 'T00:00:00');
-    d.setDate(d.getDate() + Number(days));
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  }
-
-  function applyOpenLocal(row, newDate) {
+  function applyOpenLocal(row, newDate, customShelfLife = '') {
     const item = state.data.open.find(i => i.row === row);
     if (!item) return null;
     item.date = newDate;
+    item.customShelfLife = (newDate && customShelfLife) ? Number(customShelfLife) : '';
+    const effDays = item.customShelfLife || item.shelfLife;
     if (!newDate) {
       item.expiry = '';
       item.daysLeft = null;
-    } else if (item.shelfLife) {
-      let exp = addDaysIso(newDate, item.shelfLife);
+    } else if (effDays) {
+      let exp = addDurationIso(newDate, effDays, 'd');
       const prodExp = getManufacturerExpiry(item.name);
       if (prodExp && prodExp < exp) exp = prodExp;
       item.expiry = exp;
@@ -2446,7 +2716,7 @@
       item.expiry = manualExpiry;
       item.daysLeft = calcDaysLeft(manualExpiry);
     } else if (prodDate && item.shelfLife) {
-      item.expiry = addDaysIso(prodDate, item.shelfLife);
+      item.expiry = addDurationIso(prodDate, item.shelfLife, 'd');
       item.daysLeft = calcDaysLeft(item.expiry);
     } else {
       item.expiry = '';
@@ -2455,26 +2725,33 @@
     markUpdated('closed', item.name);
 
     const openMatch = state.data.open.find(o => normName(o.name) === normName(item.name));
-    if (openMatch && openMatch.date && openMatch.shelfLife) {
-      let openExp = addDaysIso(openMatch.date, openMatch.shelfLife);
-      if (item.expiry && item.expiry < openExp) openExp = item.expiry;
-      openMatch.expiry = openExp;
-      openMatch.daysLeft = calcDaysLeft(openExp);
+    if (openMatch && openMatch.date) {
+      const effDays = openMatch.customShelfLife || openMatch.shelfLife;
+      if (effDays) {
+        let openExp = addDurationIso(openMatch.date, effDays, 'd');
+        if (item.expiry && item.expiry < openExp) openExp = item.expiry;
+        openMatch.expiry = openExp;
+        openMatch.daysLeft = calcDaysLeft(openExp);
+      }
     }
     saveCache();
     return item;
   }
 
-  function setOpenDateWithUndo(row, date, toastLabel, queueSub) {
+  function setOpenDateWithUndo(row, date, toastLabel, queueSub, customShelfLife = '') {
     const item = state.data.open.find(i => i.row === row);
     if (!item) return;
     const prevDate = item.date || '';
-    applyOpenLocal(row, date);
-    enqueueAction({ action: 'updateOpen', row, name: item.name, date }, item.name, queueSub, `open:${item.name}`);
+    const prevCustom = item.customShelfLife || '';
+    applyOpenLocal(row, date, customShelfLife);
+    enqueueAction(
+      { action: 'updateOpen', row, name: item.name, date, customShelfLife: customShelfLife || '' },
+      item.name, queueSub, `open:${item.name}`
+    );
     toast(toastLabel, () => {
-      applyOpenLocal(row, prevDate);
+      applyOpenLocal(row, prevDate, prevCustom);
       enqueueAction(
-        { action: 'updateOpen', row, name: item.name, date: prevDate },
+        { action: 'updateOpen', row, name: item.name, date: prevDate, customShelfLife: prevCustom },
         item.name,
         prevDate ? `Отмена: вернуть ${fmtDate(prevDate)}` : 'Отмена: очистить дату',
         `open:${item.name}`
@@ -2503,18 +2780,18 @@
     });
   }
 
-  function setOpenToday(row) {
+  function setOpenToday(row, customDays = null) {
     const d = todayIso(0);
-    setOpenDateWithUndo(row, d, 'Вскрыто сегодня', `Вскрыто сегодня (${fmtDate(d)})`);
+    setOpenDateWithUndo(row, d, 'Вскрыто сегодня', `Вскрыто сегодня (${fmtDate(d)})`, customDays || '');
   }
 
-  function setOpenYesterday(row) {
+  function setOpenYesterday(row, customDays = null) {
     const d = todayIso(-1);
-    setOpenDateWithUndo(row, d, 'Вскрыто вчера', `Вскрыто вчера (${fmtDate(d)})`);
+    setOpenDateWithUndo(row, d, 'Вскрыто вчера', `Вскрыто вчера (${fmtDate(d)})`, customDays || '');
   }
 
   function clearOpenDate(row) {
-    setOpenDateWithUndo(row, '', 'Дата очищена', 'Закончилось (очистить дату)');
+    setOpenDateWithUndo(row, '', 'Дата очищена', 'Закончилось (очистить дату)', '');
   }
 
   function clearClosedDate(row) {
@@ -2538,13 +2815,26 @@
     const item = state.data.open.find(i => i.row === row);
     if (!item) return;
     const isAdmin = state.role === 'admin';
-    wheelCtx = { type: 'open', id: 'w-open', shelfLife: item.shelfLife, name: item.name };
+    wheelCtx = {
+      type: 'open',
+      id: 'w-open',
+      name: item.name,
+      baseShelfLife: item.shelfLife,
+      overrideVal: item.customShelfLife || item.shelfLife || '',
+      overrideUnit: 'd',
+      isCustom: !!item.customShelfLife,
+      userEditedShelf: false,
+      editingShelf: false,
+      sourceLabel: item.customShelfLife ? 'свой' : 'справочник',
+      barcodeCode: ''
+    };
     showModal(`
       <h2>${esc(item.name)}</h2>
       <div class="quick-dates">
         <button class="btn-light" onclick="setWheelDate('w-open', todayIso(-1), true)">Вчера</button>
         <button class="btn-ok" onclick="setWheelDate('w-open', todayIso(0), true)">Сегодня</button>
       </div>
+      ${buildShelfOverrideHtml('w-open')}
       ${buildWheelHtml('w-open')}
       <div class="modal-actions">
         <button class="btn-light" onclick="closeModal()">Отмена</button>
@@ -2554,13 +2844,18 @@
         <div class="delete-zone">
           <button class="btn-danger btn-full" onclick="deleteItemFromSheet('open', ${row})">🗑️ Удалить позицию с листа</button>
         </div>` : ''}`);
-    requestAnimationFrame(() => setWheelDate('w-open', item.date || todayIso(), false));
+    requestAnimationFrame(() => {
+      renderShelfOverride('w-open');
+      setWheelDate('w-open', item.date || todayIso(), false);
+    });
   }
 
   function saveOpenModal(row) {
-    const date = getWheelDate('w-open');
+    const item = state.data.open.find(i => i.row === row);
+    if (!item) return closeModal();
+    const { date, customShelfLife } = computeOpenSaveValues('w-open', item);
     closeModal();
-    setOpenDateWithUndo(row, date, 'Сохранено', `Дата вскрытия: ${fmtDate(date)}`);
+    setOpenDateWithUndo(row, date, 'Сохранено', `Дата вскрытия: ${fmtDate(date)}`, customShelfLife);
   }
 
   let closedModalState = { mode: 'prod', prodDate: '', manualExpiry: '' };
@@ -2572,7 +2867,19 @@
     const hasDates = !!(item.prodDate || item.manualExpiry);
     const hasGs1Date = !!(gs1Prod || gs1Exp);
 
-    wheelCtx = { type: 'closed', id: 'w-closed', shelfLife: item.shelfLife, name: item.name };
+    wheelCtx = {
+      type: 'closed',
+      id: 'w-closed',
+      name: item.name,
+      baseShelfLife: item.shelfLife,
+      overrideVal: item.shelfLife || '',
+      overrideUnit: 'd',
+      isCustom: false,
+      userEditedShelf: false,
+      editingShelf: false,
+      sourceLabel: 'справочник',
+      barcodeCode: ''
+    };
     closedModalState = {
       mode: gs1Exp ? 'exp' : (gs1Prod ? 'prod' : (item.manualExpiry ? 'exp' : 'prod')),
       prodDate: gs1Prod || item.prodDate || '',
@@ -2585,6 +2892,7 @@
         <button id="seg-prod" class="seg-btn ${closedModalState.mode==='prod'?'active':''}" onclick="switchClosedMode('prod', 'w-closed')">Дата производства</button>
         <button id="seg-exp" class="seg-btn ${closedModalState.mode==='exp'?'active':''}" onclick="switchClosedMode('exp', 'w-closed')">Годен до</button>
       </div>
+      ${buildShelfOverrideHtml('w-closed')}
       ${buildWheelHtml('w-closed')}
       <div class="modal-actions">
         <button class="btn-light" onclick="closeModal()">Отмена</button>
@@ -2596,6 +2904,7 @@
           ${isAdmin ? `<button class="btn-danger btn-full" onclick="deleteItemFromSheet('closed', ${row})">🗑️ Удалить позицию с листа</button>` : ''}
         </div>` : ''}`);
     requestAnimationFrame(() => {
+      renderShelfOverride('w-closed');
       const initial = closedModalState.mode === 'exp' ? closedModalState.manualExpiry : closedModalState.prodDate;
       setWheelDate('w-closed', initial || todayIso(), false);
     });
@@ -2605,6 +2914,7 @@
     closedModalState.mode = mode;
     document.getElementById('seg-prod').classList.toggle('active', mode === 'prod');
     document.getElementById('seg-exp').classList.toggle('active', mode === 'exp');
+    renderShelfOverride(wheelId);
     const initial = mode === 'exp' ? closedModalState.manualExpiry : closedModalState.prodDate;
     setWheelDate(wheelId, initial || todayIso(), true);
   }
@@ -2613,14 +2923,7 @@
     const item = state.data.closed.find(i => i.row === row);
     if (!item) return;
 
-    const picked = getWheelDate('w-closed');
-    const prodDate = closedModalState.mode === 'prod' ? picked : '';
-    const manualExpiry = closedModalState.mode === 'exp' ? picked : '';
-
-    let newExpiry = manualExpiry;
-    if (!newExpiry && prodDate && item.shelfLife) {
-      newExpiry = addDaysIso(prodDate, item.shelfLife);
-    }
+    const { prodDate, manualExpiry, newExpiry } = computeClosedSaveValues('w-closed', item);
 
     if (!forceOverwrite && item.expiry && newExpiry && newExpiry > item.expiry) {
       showModal(`
@@ -2684,7 +2987,7 @@
     if (type === 'open') {
       const date = document.getElementById('m-date').value;
       state.data.missingOpen = (state.data.missingOpen || []).filter(n => normName(n) !== normName(name));
-      enqueueAction({ action: 'addOpen', name, date }, name, `Добавить во вскрытые (${fmtDate(date)})`, `open:${name}`);
+      enqueueAction({ action: 'addOpen', name, date, customShelfLife: '' }, name, `Добавить во вскрытые (${fmtDate(date)})`, `open:${name}`);
       toast('Добавлено');
     } else {
       const prodDate = document.getElementById('m-prod').value;
@@ -2724,8 +3027,9 @@
 
     state.data.open.filter(i => normName(i.name) === normName(name)).forEach(item => {
       item.shelfLife = openDays ? Number(openDays) : '';
-      if (item.date && item.shelfLife) {
-        let exp = addDaysIso(item.date, item.shelfLife);
+      const effDays = item.customShelfLife || item.shelfLife;
+      if (item.date && effDays) {
+        let exp = addDurationIso(item.date, effDays, 'd');
         const prodExp = getManufacturerExpiry(item.name);
         if (prodExp && prodExp < exp) exp = prodExp;
         item.expiry = exp;
@@ -2736,7 +3040,7 @@
     state.data.closed.filter(i => normName(i.name) === normName(name)).forEach(item => {
       item.shelfLife = closedDays ? Number(closedDays) : '';
       if (!item.manualExpiry && item.prodDate && item.shelfLife) {
-        item.expiry = addDaysIso(item.prodDate, item.shelfLife);
+        item.expiry = addDurationIso(item.prodDate, item.shelfLife, 'd');
         item.daysLeft = calcDaysLeft(item.expiry);
       }
     });
