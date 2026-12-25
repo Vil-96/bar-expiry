@@ -192,10 +192,15 @@
     /* Плашки штрих-кодов в Справочнике */
     .barcode-list { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
     .barcode-pill {
+      display: inline-flex; align-items: center; gap: 5px;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-size: 11.5px; padding: 3px 7px; border-radius: 7px;
       background: var(--gray-bg); color: var(--gray-text);
-      border: 1px solid var(--border); user-select: all;
+      border: 1px solid var(--border);
+    }
+    .barcode-del {
+      background: none; color: var(--danger); padding: 0 2px;
+      font-size: 12px; line-height: 1; font-weight: 700; cursor: pointer;
     }
 
     /* Нижняя навигация и счётчики */
@@ -247,19 +252,78 @@
     .modal-actions { display: flex; gap: 8px; margin-top: 14px; }
     .modal-actions button { flex: 1; padding: 12px; }
 
-    /* Камера / сканер */
+    /* Полноэкранный сканер */
+    #scanner-overlay {
+      position: fixed; inset: 0; z-index: 60; background: #000;
+      display: flex; flex-direction: column;
+    }
+    .scan-top-bar {
+      position: absolute; top: 0; left: 0; right: 0; z-index: 62;
+      padding: 12px 12px 10px; display: flex; align-items: center; gap: 8px;
+      background: linear-gradient(to bottom, rgba(0,0,0,0.78), rgba(0,0,0,0));
+    }
+    .scan-mode-tabs {
+      flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+      background: rgba(255,255,255,0.16); padding: 3px; border-radius: 12px;
+      backdrop-filter: blur(8px);
+    }
+    .scan-mode-btn {
+      background: transparent; color: rgba(255,255,255,0.85);
+      padding: 8px 6px; font-size: 12px; border-radius: 9px;
+    }
+    .scan-mode-btn.active { background: var(--primary); color: #fff; }
+    .scan-close-btn {
+      background: rgba(255,255,255,0.18); color: #fff; width: 38px; height: 38px;
+      border-radius: 50%; font-size: 16px; display: flex; align-items: center; justify-content: center;
+      backdrop-filter: blur(8px); padding: 0; flex-shrink: 0;
+    }
+    .scan-target-float {
+      position: absolute; top: 64px; left: 14px; right: 14px; z-index: 62;
+      background: rgba(37, 99, 235, 0.9); color: #fff; padding: 8px 12px;
+      border-radius: 10px; font-size: 13px; font-weight: 600; text-align: center;
+    }
     #scanner-reader {
-      width: 100%; border-radius: 14px; overflow: hidden;
-      background: #000; min-height: 250px; margin-bottom: 10px;
+      width: 100%; height: 100%; overflow: hidden; background: #000;
+      position: relative;
     }
-    .scan-target-banner {
-      padding: 9px 12px; border-radius: 11px; background: rgba(37, 99, 235, 0.12);
-      color: var(--primary); font-size: 13px; font-weight: 600;
-      margin-bottom: 10px; text-align: center;
+    #scanner-reader video {
+      width: 100% !important; height: 100% !important; object-fit: cover !important;
     }
-    .scan-hint {
-      font-size: 12.5px; color: var(--muted); text-align: center; margin: 6px 0 10px;
+    .scan-bottom-bar {
+      position: absolute; bottom: 0; left: 0; right: 0; z-index: 62;
+      padding: 16px 14px 26px; display: flex; flex-direction: column; align-items: center; gap: 10px;
+      background: linear-gradient(to top, rgba(0,0,0,0.82), rgba(0,0,0,0));
     }
+    .scan-focus-slider-wrap {
+      width: 100%; max-width: 320px; display: flex; align-items: center; gap: 10px;
+      background: rgba(0,0,0,0.55); padding: 7px 12px; border-radius: 99px;
+      color: #fff; font-size: 12px; backdrop-filter: blur(6px);
+    }
+    .scan-focus-slider-wrap input { flex: 1; accent-color: var(--primary); }
+    .scan-controls {
+      display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;
+    }
+    .scan-ctrl-btn {
+      background: rgba(255,255,255,0.18); color: #fff; padding: 10px 14px;
+      border-radius: 99px; font-size: 13px; backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+    .scan-ctrl-btn.active { background: var(--primary); border-color: var(--primary); }
+    .scan-hint-float {
+      color: rgba(255,255,255,0.78); font-size: 12px; text-align: center;
+    }
+
+    /* Шторка поверх камеры */
+    #scan-sheet-backdrop {
+      position: absolute; inset: 0; z-index: 65; background: rgba(0,0,0,0.45);
+      display: flex; align-items: flex-end; justify-content: center;
+    }
+    #scan-sheet-content {
+      background: var(--card); color: var(--text); width: 100%; max-width: 540px;
+      border-radius: 18px 18px 0 0; padding: 18px 18px 26px;
+      max-height: 85vh; overflow-y: auto; border-top: 1px solid var(--border);
+    }
+
     .fifo-box {
       padding: 12px; border-radius: 12px; background: var(--warn-bg);
       color: var(--warn); border: 1px solid var(--warn); margin-bottom: 12px; font-size: 13.5px;
@@ -267,6 +331,10 @@
     .gs1-badge {
       padding: 8px 10px; border-radius: 10px; background: var(--ok-bg); color: var(--ok);
       font-size: 12.5px; font-weight: 600; text-align: center; margin-bottom: 10px;
+    }
+    .current-date-pill {
+      padding: 8px 10px; border-radius: 10px; background: var(--bg); color: var(--muted);
+      font-size: 12.5px; margin-bottom: 10px; border: 1px solid var(--border);
     }
 
     /* Очередь и админ-списки в модалке */
@@ -296,7 +364,7 @@
     .log-detail { font-size: 12.5px; margin-top: 3px; }
     .log-meta { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
 
-    /* Катающийся календарь (барабан) */
+    /* Барабан */
     .seg-tabs {
       display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
       background: var(--bg); padding: 4px; border-radius: 12px; margin-bottom: 12px;
@@ -333,7 +401,6 @@
       font-size: 16px; font-weight: 600; color: var(--text); cursor: pointer;
     }
 
-    /* Живой расчёт «Годен до» под барабаном */
     .wheel-preview {
       padding: 9px 12px; border-radius: 11px; font-size: 13px; font-weight: 600;
       text-align: center; margin-bottom: 10px; border: 1px solid var(--border);
@@ -355,7 +422,7 @@
     #toast {
       position: fixed; bottom: 78px; left: 50%; transform: translateX(-50%);
       background: #1e293b; color: #fff; padding: 10px 14px; border-radius: 12px;
-      font-size: 13px; z-index: 90; box-shadow: 0 6px 18px rgba(0,0,0,0.3);
+      font-size: 13px; z-index: 95; box-shadow: 0 6px 18px rgba(0,0,0,0.3);
       display: flex; align-items: center; gap: 12px; max-width: 92vw;
       border: 1px solid rgba(255,255,255,0.12);
     }
@@ -392,7 +459,7 @@
         <span id="role-badge" class="role-badge">Бар</span>
       </div>
       <div class="header-actions">
-        <button class="btn-primary" onclick="openScannerModal()" title="Сканер штрих-кода / DataMatrix">📷</button>
+        <button class="btn-primary" onclick="openScannerOverlay()" title="Умная камера">📷</button>
         <button id="admin-btn" class="btn-light hidden" onclick="openAdminModal()" title="Устройства и журнал">👥</button>
         <button id="theme-btn" class="btn-light" onclick="toggleTheme()" title="Сменить тему">🌙</button>
         <button id="refresh-btn" class="btn-light" onclick="refreshFromServer(true)" title="Обновить данные">↻</button>
@@ -441,7 +508,40 @@
     </nav>
   </div>
 
-  <!-- Модальное окно -->
+  <!-- Полноэкранный сканер -->
+  <div id="scanner-overlay" class="hidden">
+    <div class="scan-top-bar">
+      <div id="scan-mode-tabs" class="scan-mode-tabs">
+        <button id="scan-mode-closed" class="scan-mode-btn active" onclick="setScanMode('closed')">📦 От производителя</button>
+        <button id="scan-mode-open" class="scan-mode-btn" onclick="setScanMode('open')">🍷 Вскрытые</button>
+      </div>
+      <button class="scan-close-btn" onclick="closeScannerOverlay()" title="Закрыть камеру">✕</button>
+    </div>
+
+    <div id="scan-target-float" class="scan-target-float hidden"></div>
+    <div id="scanner-reader" onclick="tapToFocus()"></div>
+
+    <div id="scan-bottom-bar" class="scan-bottom-bar">
+      <div id="scan-focus-slider-wrap" class="scan-focus-slider-wrap hidden">
+        <span>🔍 Фокус</span>
+        <input id="scan-focus-slider" type="range" step="0.05" oninput="onFocusSliderChange(this.value)" />
+      </div>
+      <div class="scan-controls">
+        <button id="torch-btn" class="scan-ctrl-btn hidden" onclick="toggleTorch()">🔦 Свет</button>
+        <button id="zoom-btn" class="scan-ctrl-btn hidden" onclick="toggleZoom()">🔎 1x</button>
+        <button id="focus-btn" class="scan-ctrl-btn hidden" onclick="toggleFocusMode()">🎯 Авто</button>
+        <button id="kbd-btn" class="scan-ctrl-btn" onclick="openManualBarcodeSheet()">⌨️ Цифры</button>
+      </div>
+      <div class="scan-hint-float">Наведите на штрих-код или DataMatrix • Тап по экрану — фокус</div>
+    </div>
+
+    <!-- Шторка поверх камеры -->
+    <div id="scan-sheet-backdrop" class="hidden" onclick="closeScanSheet(event)">
+      <div id="scan-sheet-content" onclick="event.stopPropagation()"></div>
+    </div>
+  </div>
+
+  <!-- Обычное модальное окно -->
   <div id="modal-backdrop" class="modal-backdrop hidden" onclick="closeModal(event)">
     <div class="modal" id="modal-content" onclick="event.stopPropagation()"></div>
   </div>
@@ -550,11 +650,9 @@
     return digits;
   }
 
-  // Разбор обычных штрих-кодов и GS1 / Честный ЗНАК
   function parseScannedCode(rawText) {
     const clean = String(rawText || '').trim();
     const res = { code: '', prodDate: '', expiryDate: '', isGs1: false };
-
     const gs1Match = clean.match(/^(?:\x1d|\]d2|\]C1)?01(\d{14})(.*)$/);
     if (gs1Match) {
       res.isGs1 = true;
@@ -576,7 +674,6 @@
       }
       return res;
     }
-
     res.code = normalizeBarcode(clean);
     return res;
   }
@@ -610,12 +707,8 @@
   function saveCache() {
     try {
       localStorage.setItem(LS_CACHE, JSON.stringify({
-        pin: state.pin,
-        role: state.role,
-        canBind: state.canBind,
-        userName: state.userName,
-        data: state.data,
-        savedAt: Date.now()
+        pin: state.pin, role: state.role, canBind: state.canBind,
+        userName: state.userName, data: state.data, savedAt: Date.now()
       }));
     } catch (e) {}
   }
@@ -639,6 +732,7 @@
     search: '',
     filter: 'active',
     catalogFilter: 'all',
+    scanMode: 'closed',
     updatedKeys: loadUpdatedKeys(),
     queue: loadQueue(),
     queueError: false,
@@ -664,9 +758,7 @@
       state.userName = json.userName;
       localStorage.setItem(LS_USER_NAME, json.userName);
     }
-    if (json.canBind !== undefined) {
-      state.canBind = Boolean(json.canBind);
-    }
+    if (json.canBind !== undefined) state.canBind = Boolean(json.canBind);
     updateHeaderIdentity();
   }
 
@@ -676,6 +768,7 @@
     state.pin = '';
     state.role = '';
     state.canBind = false;
+    closeScannerOverlay();
     closeModal();
     document.getElementById('app').classList.add('hidden');
     document.getElementById('login-screen').classList.remove('hidden');
@@ -752,10 +845,7 @@
     const text = document.getElementById('queue-banner-text');
     if (!banner) return;
     const count = state.queue.length;
-    if (count === 0) {
-      banner.classList.add('hidden');
-      return;
-    }
+    if (count === 0) { banner.classList.add('hidden'); return; }
     banner.classList.remove('hidden');
     const isErr = state.queueError || !navigator.onLine;
     banner.className = isErr ? 'error' : 'syncing';
@@ -778,11 +868,7 @@
 
   async function processQueue() {
     if (state.isFlushing || state.queue.length === 0 || !state.pin) return;
-    if (!navigator.onLine) {
-      state.queueError = true;
-      updateQueueBanner();
-      return;
-    }
+    if (!navigator.onLine) { state.queueError = true; updateQueueBanner(); return; }
     state.isFlushing = true;
     state.queueError = false;
     updateQueueBanner();
@@ -791,10 +877,7 @@
       while (state.queue.length > 0) {
         const job = state.queue[0];
         const json = await rawApiPost(job.payload);
-        if (json.blocked || json.authError) {
-          handleAuthRejection(json.error);
-          return;
-        }
+        if (json.blocked || json.authError) { handleAuthRejection(json.error); return; }
         if (!json.ok) {
           if (json.fatal) {
             state.queue.shift();
@@ -869,16 +952,14 @@
       if (document.visibilityState !== 'visible') return;
       if (state.queue.length > 0) return;
       if (!document.getElementById('modal-backdrop').classList.contains('hidden')) return;
+      if (!document.getElementById('scanner-overlay').classList.contains('hidden')) return;
     }
     isRefreshing = true;
     const btn = document.getElementById('refresh-btn');
     if (manual && btn) { btn.disabled = true; btn.textContent = '⏳'; }
     try {
       const json = await rawApiPost({ action: 'getData' });
-      if (json && (json.blocked || json.authError)) {
-        handleAuthRejection(json.error);
-        return;
-      }
+      if (json && (json.blocked || json.authError)) { handleAuthRejection(json.error); return; }
       if (json && json.ok && state.queue.length === 0) {
         state.role = json.role;
         syncUserFromServer(json);
@@ -1354,7 +1435,11 @@
           </div>
           ${codes.length ? `
             <div class="barcode-list">
-              ${codes.map(c => `<span class="barcode-pill">📷 ${esc(c)}</span>`).join('')}
+              ${codes.map((c, cIdx) => `
+                <span class="barcode-pill">
+                  <span>📷 ${esc(c)}</span>
+                  ${canBind ? `<button class="barcode-del" onclick="removeBarcodeByIdx(${idx}, ${cIdx})" title="Удалить штрих-код">✕</button>` : ''}
+                </span>`).join('')}
             </div>` : ''}
         </div>`;
     });
@@ -1362,51 +1447,77 @@
     main.innerHTML = html;
   }
 
+  function removeBarcodeByIdx(catIdx, codeIdx) {
+    const item = (state.data.catalog || [])[catIdx];
+    if (!item || !Array.isArray(item.barcodes)) return;
+    const code = item.barcodes[codeIdx];
+    if (!code) return;
+    if (!confirm(`Удалить штрих-код ${code} у «${item.name}»?`)) return;
+
+    item.barcodes = item.barcodes.filter((_, i) => i !== codeIdx);
+    saveCache();
+    enqueueAction(
+      { action: 'unbindBarcode', name: item.name, barcode: code },
+      item.name,
+      `Удаление штрих-кода ${code}`
+    );
+    toast(`Код ${code} удалён`);
+  }
+
   // ============================================================================
-  // УМНАЯ КАМЕРА (EAN-13 / EAN-8 / Code-128 / DataMatrix Честный ЗНАК + Фонарик)
+  // ПОЛНОЭКРАННАЯ УМНАЯ КАМЕРА + ЗУМ + ФОКУС + ШТОРКА ПОВЕРХ КАМЕРЫ
   // ============================================================================
   let html5Qr = null;
+  let camCaps = null;
   let torchOn = false;
+  let zoomLevel = 1;
+  let focusMode = 'continuous'; // 'continuous' | 'manual'
   let scanLock = false;
   let directBindTarget = null;
 
-  async function stopScanner() {
-    torchOn = false;
-    if (html5Qr) {
-      try {
-        if (html5Qr.isScanning) await html5Qr.stop();
-        html5Qr.clear();
-      } catch (e) {}
-      html5Qr = null;
-    }
+  function setScanMode(mode) {
+    state.scanMode = mode;
+    document.getElementById('scan-mode-closed').classList.toggle('active', mode === 'closed');
+    document.getElementById('scan-mode-open').classList.toggle('active', mode === 'open');
   }
 
   function openScannerForItemByIdx(catIdx) {
     const item = (state.data.catalog || [])[catIdx];
     if (!item) return;
-    openScannerModal(item.name);
+    openScannerOverlay(item.name);
   }
 
-  async function openScannerModal(targetName = null) {
+  async function openScannerOverlay(targetName = null) {
     if (typeof Html5Qrcode === 'undefined') {
       return toast('Сканер ещё загружается — откройте один раз с интернетом для кэша');
     }
     directBindTarget = targetName || null;
     scanLock = false;
+    torchOn = false;
+    zoomLevel = 1;
+    focusMode = 'continuous';
+    camCaps = null;
 
-    showModal(`
-      <div class="modal-head">
-        <h2>${directBindTarget ? '📷 Привязка штрих-кода' : '📷 Сканер товара'}</h2>
-        <div style="display:flex; gap:6px;">
-          <button id="torch-btn" class="btn-light hidden" style="padding:6px 10px;" onclick="toggleTorch()" title="Фонарик">🔦</button>
-          <button class="btn-light" style="padding:6px 10px;" onclick="closeModal()">✕</button>
-        </div>
-      </div>
-      ${directBindTarget ? `<div class="scan-target-banner">Товар: ${esc(directBindTarget)}</div>` : ''}
-      <div id="scanner-reader"></div>
-      <div class="scan-hint">Наведите камеру на штрих-код или квадратик «Честный ЗНАК»</div>
-      <button class="btn-light btn-full" onclick="closeModal()">Закрыть</button>
-    `);
+    if (!directBindTarget) {
+      if (state.tab === 'open') setScanMode('open');
+      else if (state.tab === 'closed') setScanMode('closed');
+    }
+
+    document.getElementById('scan-mode-tabs').classList.toggle('hidden', !!directBindTarget);
+    const floatTarget = document.getElementById('scan-target-float');
+    if (directBindTarget) {
+      floatTarget.textContent = `Привязка к товару: ${directBindTarget}`;
+      floatTarget.classList.remove('hidden');
+    } else {
+      floatTarget.classList.add('hidden');
+    }
+
+    document.getElementById('torch-btn').classList.add('hidden');
+    document.getElementById('zoom-btn').classList.add('hidden');
+    document.getElementById('focus-btn').classList.add('hidden');
+    document.getElementById('scan-focus-slider-wrap').classList.add('hidden');
+    document.getElementById('scan-sheet-backdrop').classList.add('hidden');
+    document.getElementById('scanner-overlay').classList.remove('hidden');
 
     try {
       html5Qr = new Html5Qrcode('scanner-reader', {
@@ -1416,11 +1527,7 @@
       await html5Qr.start(
         { facingMode: 'environment' },
         {
-          fps: 12,
-          qrbox: (w, h) => {
-            const side = Math.min(w, h) * 0.72;
-            return { width: Math.round(side), height: Math.round(side * 0.65) };
-          },
+          fps: 15,
           formatsToSupport: [
             Html5QrcodeSupportedFormats.EAN_13,
             Html5QrcodeSupportedFormats.EAN_8,
@@ -1433,16 +1540,45 @@
         onBarcodeScanned,
         () => {}
       );
-      try {
-        const caps = html5Qr.getRunningTrackCapabilities();
-        if (caps && caps.torch) {
-          document.getElementById('torch-btn').classList.remove('hidden');
-        }
-      } catch (e) {}
+      initCameraControls();
     } catch (err) {
       toast('Нет доступа к камере');
-      closeModal();
+      closeScannerOverlay();
     }
+  }
+
+  function initCameraControls() {
+    if (!html5Qr) return;
+    try {
+      camCaps = html5Qr.getRunningTrackCapabilities() || {};
+      if (camCaps.torch) {
+        const b = document.getElementById('torch-btn');
+        b.classList.remove('hidden');
+        b.classList.remove('active');
+      }
+      if (camCaps.zoom && camCaps.zoom.max > 1) {
+        const b = document.getElementById('zoom-btn');
+        b.textContent = '🔎 1x';
+        b.classList.remove('hidden');
+        b.classList.remove('active');
+      }
+      if (Array.isArray(camCaps.focusMode) && camCaps.focusMode.length > 1) {
+        const b = document.getElementById('focus-btn');
+        b.textContent = '🎯 Авто';
+        b.classList.remove('hidden');
+        b.classList.remove('active');
+        if (camCaps.focusMode.includes('continuous')) {
+          html5Qr.applyVideoConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+        }
+      }
+      if (camCaps.focusDistance) {
+        const sl = document.getElementById('scan-focus-slider');
+        sl.min = camCaps.focusDistance.min || 0;
+        sl.max = camCaps.focusDistance.max || 1;
+        sl.step = camCaps.focusDistance.step || 0.05;
+        sl.value = (sl.min + sl.max) / 2;
+      }
+    } catch (e) {}
   }
 
   async function toggleTorch() {
@@ -1450,159 +1586,254 @@
     try {
       torchOn = !torchOn;
       await html5Qr.applyVideoConstraints({ advanced: [{ torch: torchOn }] });
-      const btn = document.getElementById('torch-btn');
-      if (btn) btn.className = torchOn ? 'btn-primary' : 'btn-light';
-    } catch (e) {
-      toast('Фонарик не поддерживается');
+      document.getElementById('torch-btn').classList.toggle('active', torchOn);
+    } catch (e) { toast('Фонарик не поддерживается'); }
+  }
+
+  async function toggleZoom() {
+    if (!html5Qr || !camCaps || !camCaps.zoom) return;
+    const target = zoomLevel === 1 ? Math.min(2, camCaps.zoom.max) : 1;
+    try {
+      await html5Qr.applyVideoConstraints({ advanced: [{ zoom: target }] });
+      zoomLevel = target;
+      const b = document.getElementById('zoom-btn');
+      b.textContent = `🔎 ${Number(zoomLevel.toFixed(1))}x`;
+      b.classList.toggle('active', zoomLevel > 1);
+    } catch (e) { toast('Зум не поддерживается'); }
+  }
+
+  async function toggleFocusMode() {
+    if (!html5Qr || !camCaps || !Array.isArray(camCaps.focusMode)) return;
+    const b = document.getElementById('focus-btn');
+    const sliderWrap = document.getElementById('scan-focus-slider-wrap');
+
+    if (focusMode === 'continuous') {
+      const nextMode = camCaps.focusMode.includes('manual')
+        ? 'manual'
+        : (camCaps.focusMode.includes('single-shot') ? 'single-shot' : 'continuous');
+      try {
+        await html5Qr.applyVideoConstraints({ advanced: [{ focusMode: nextMode }] });
+        focusMode = nextMode;
+        b.textContent = nextMode === 'manual' ? '🎯 Ручной' : '🎯 По тапу';
+        b.classList.add('active');
+        if (nextMode === 'manual' && camCaps.focusDistance) {
+          sliderWrap.classList.remove('hidden');
+        }
+      } catch (e) {}
+    } else {
+      try {
+        await html5Qr.applyVideoConstraints({ advanced: [{ focusMode: 'continuous' }] });
+        focusMode = 'continuous';
+        b.textContent = '🎯 Авто';
+        b.classList.remove('active');
+        sliderWrap.classList.add('hidden');
+      } catch (e) {}
     }
   }
 
-  async function onBarcodeScanned(decodedText) {
-    if (scanLock) return;
-    scanLock = true;
-    if (navigator.vibrate) navigator.vibrate(60);
-    const bindTarget = directBindTarget;
+  function onFocusSliderChange(val) {
+    if (!html5Qr) return;
+    html5Qr.applyVideoConstraints({
+      advanced: [{ focusMode: 'manual', focusDistance: Number(val) }]
+    }).catch(() => {});
+  }
+
+  function tapToFocus() {
+    if (!html5Qr || scanLock || !camCaps || !Array.isArray(camCaps.focusMode)) return;
+    if (camCaps.focusMode.includes('single-shot')) {
+      html5Qr.applyVideoConstraints({ advanced: [{ focusMode: 'single-shot' }] })
+        .then(() => {
+          if (focusMode === 'continuous' && camCaps.focusMode.includes('continuous')) {
+            setTimeout(() => {
+              if (html5Qr && focusMode === 'continuous') {
+                html5Qr.applyVideoConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+              }
+            }, 600);
+          }
+        }).catch(() => {});
+      toast('Фокусировка...');
+    }
+  }
+
+  async function closeScannerOverlay() {
+    scanLock = false;
     directBindTarget = null;
-    await stopScanner();
+    wheelCtx = null;
+    document.getElementById('scan-sheet-backdrop').classList.add('hidden');
+    document.getElementById('scanner-overlay').classList.add('hidden');
+    if (html5Qr) {
+      try {
+        if (html5Qr.isScanning) await html5Qr.stop();
+        html5Qr.clear();
+      } catch (e) {}
+      html5Qr = null;
+    }
+  }
+
+  function showScanSheet(html) {
+    document.getElementById('scan-sheet-content').innerHTML = html;
+    document.getElementById('scan-sheet-backdrop').classList.remove('hidden');
+  }
+
+  function closeScanSheet(e) {
+    if (e && e.target && e.target.id !== 'scan-sheet-backdrop') return;
+    document.getElementById('scan-sheet-backdrop').classList.add('hidden');
+    wheelCtx = null;
+    scanLock = false;
+    if (html5Qr) {
+      try { html5Qr.resume(); } catch (err) {}
+    }
+  }
+
+  function pauseCameraForSheet() {
+    scanLock = true;
+    if (html5Qr) {
+      try { html5Qr.pause(true); } catch (e) {}
+    }
+  }
+
+  // Ручной ввод последних цифр штрих-кода (кнопка ⌨️)
+  function openManualBarcodeSheet() {
+    pauseCameraForSheet();
+    showScanSheet(`
+      <div class="modal-head">
+        <h2>⌨️ Ввод цифр штрих-кода</h2>
+        <button class="btn-light" style="padding:6px 10px;" onclick="closeScanSheet()">✕</button>
+      </div>
+      <div class="field">
+        <label>Введите последние 4–6 цифр или весь штрих-код</label>
+        <input id="manual-code-input" type="tel" inputmode="numeric" placeholder="Например: 045812"
+               onkeydown="if(event.key==='Enter'){submitManualBarcode();}" />
+      </div>
+      <div class="modal-actions">
+        <button class="btn-light" onclick="closeScanSheet()">К камере</button>
+        <button class="btn-primary" onclick="submitManualBarcode()">Найти</button>
+      </div>
+    `);
+    setTimeout(() => {
+      const inp = document.getElementById('manual-code-input');
+      if (inp) inp.focus();
+    }, 50);
+  }
+
+  function submitManualBarcode() {
+    const raw = (document.getElementById('manual-code-input').value || '').trim();
+    const digits = normalizeBarcode(raw);
+    if (digits.length < 4) return toast('Введите минимум 4 цифры');
+
+    const matches = state.data.catalog.filter(c =>
+      Array.isArray(c.barcodes) && c.barcodes.some(b => b.endsWith(digits) || b === digits)
+    );
+
+    if (matches.length === 1) {
+      routeScannedInOverlay(matches[0].name, { code: digits, prodDate: '', expiryDate: '', isGs1: false });
+      return;
+    }
+    if (matches.length > 1) {
+      showScanSheet(`
+        <div class="modal-head">
+          <h2>Найдено несколько товаров</h2>
+          <button class="btn-light" style="padding:6px 10px;" onclick="closeScanSheet()">✕</button>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          ${matches.map(m => `
+            <button class="btn-light btn-full" style="text-align:left;"
+                    onclick="routeScannedInOverlay('${esc(m.name).replace(/'/g, "\\'")}', {code:'${esc(digits)}', prodDate:'', expiryDate:'', isGs1:false})">
+              ${esc(m.name)}
+            </button>`).join('')}
+        </div>
+      `);
+      return;
+    }
+
+    openBindBarcodeSheet({ code: digits, prodDate: '', expiryDate: '', isGs1: false });
+  }
+
+  function onBarcodeScanned(decodedText) {
+    if (scanLock) return;
+    pauseCameraForSheet();
+    if (navigator.vibrate) navigator.vibrate(60);
 
     const parsed = parseScannedCode(decodedText);
     if (!parsed.code) {
       toast('Не удалось распознать код');
-      closeModal();
+      closeScanSheet();
       return;
     }
 
-    // Режим быстрой привязки с карточки «Справочника»
-    if (bindTarget) {
-      const targetCat = state.data.catalog.find(c => normName(c.name) === normName(bindTarget));
+    // Режим прямой привязки с карточки Справочника
+    if (directBindTarget) {
+      const targetName = directBindTarget;
+      const targetCat = state.data.catalog.find(c => normName(c.name) === normName(targetName));
       if (!targetCat) {
-        toast('Товар не найден в справочнике');
-        closeModal();
+        toast('Товар не найден');
+        closeScannerOverlay();
         return;
       }
-
       const existingOwner = state.data.catalog.find(c =>
         Array.isArray(c.barcodes) && c.barcodes.includes(parsed.code)
       );
       if (existingOwner) {
         if (normName(existingOwner.name) === normName(targetCat.name)) {
-          toast('Этот штрих-код уже привязан к этому товару');
-          closeModal();
+          toast('Этот код уже привязан к этому товару');
+          closeScannerOverlay();
           return;
         }
-        if (!confirm(`Код ${parsed.code} уже привязан к «${existingOwner.name}». Всё равно привязать его и к «${targetCat.name}»?`)) {
-          closeModal();
+        if (!confirm(`Код ${parsed.code} уже привязан к «${existingOwner.name}». Привязать также к «${targetCat.name}»?`)) {
+          closeScanSheet();
           return;
         }
       }
-
       if (!Array.isArray(targetCat.barcodes)) targetCat.barcodes = [];
       if (!targetCat.barcodes.includes(parsed.code)) targetCat.barcodes.push(parsed.code);
       saveCache();
-      closeModal();
-
       enqueueAction(
         { action: 'bindBarcode', name: targetCat.name, barcode: parsed.code },
-        targetCat.name,
-        `Привязка штрих-кода ${parsed.code}`
+        targetCat.name, `Привязка штрих-кода ${parsed.code}`
       );
       toast(`Код ${parsed.code} привязан`);
+      closeScannerOverlay();
       return;
     }
 
     const catItem = state.data.catalog.find(c =>
       Array.isArray(c.barcodes) && c.barcodes.includes(parsed.code)
     );
-
     if (!catItem) {
-      openBindBarcodeModal(parsed);
+      openBindBarcodeSheet(parsed);
       return;
     }
-
-    routeScannedItem(catItem.name, parsed);
-  }
-
-  function routeScannedItem(name, parsed) {
-    const key = normName(name);
-    const openItem = state.data.open.find(i => normName(i.name) === key);
-    const closedItem = state.data.closed.find(i => normName(i.name) === key);
-
-    if (openItem && closedItem) {
-      showModal(`
-        <div class="modal-head">
-          <h2>${esc(name)}</h2>
-          <button class="btn-light" style="padding:6px 10px;" onclick="closeModal()">✕</button>
-        </div>
-        ${(parsed.expiryDate || parsed.prodDate) ? `<div class="gs1-badge">✅ Дата считана из штрих-кода</div>` : ''}
-        <p style="font-size:13px; color:var(--muted); margin-top:0;">
-          Товар ведётся на обоих листах. Выберите действие:
-        </p>
-        <div style="display:flex; flex-direction:column; gap:8px;">
-          <button class="btn-ok btn-full" onclick="closeModal(); setOpenToday(${openItem.row});">🍷 Вскрыть сегодня</button>
-          <button class="btn-light btn-full" onclick="openEditOpenModal(${openItem.row})">🍷 Вскрытые — другая дата</button>
-          <button class="btn-primary btn-full" onclick="openClosedModal(${closedItem.row}, '${esc(parsed.prodDate)}', '${esc(parsed.expiryDate)}')">📦 Обновить срок «От производителя»</button>
-        </div>
-      `);
-      return;
-    }
-
-    if (closedItem) {
-      openClosedModal(closedItem.row, parsed.prodDate, parsed.expiryDate);
-      return;
-    }
-
-    if (openItem) {
-      openEditOpenModal(openItem.row);
-      return;
-    }
-
-    showModal(`
-      <div class="modal-head">
-        <h2>${esc(name)}</h2>
-        <button class="btn-light" style="padding:6px 10px;" onclick="closeModal()">✕</button>
-      </div>
-      <p style="font-size:13px; color:var(--muted); margin-top:0;">
-        Товар найден в справочнике, но пока не добавлен на рабочие листы.
-      </p>
-      <div style="display:flex; flex-direction:column; gap:8px;">
-        <button class="btn-primary btn-full" onclick="openAddModal('closed', '${esc(name).replace(/'/g, "\\'")}')">📦 Добавить в «От производителя»</button>
-        <button class="btn-ok btn-full" onclick="openAddModal('open', '${esc(name).replace(/'/g, "\\'")}')">🍷 Добавить во «Вскрытые»</button>
-      </div>
-    `);
+    routeScannedInOverlay(catItem.name, parsed);
   }
 
   let pendingScanForBind = null;
 
-  function openBindBarcodeModal(parsed) {
+  function openBindBarcodeSheet(parsed) {
     pendingScanForBind = parsed;
     const canBind = state.role === 'admin' || state.canBind;
 
     if (!canBind) {
-      showModal(`
+      showScanSheet(`
         <div class="modal-head">
           <h2>Неизвестный код</h2>
-          <button class="btn-light" style="padding:6px 10px;" onclick="closeModal()">✕</button>
+          <button class="btn-light" style="padding:6px 10px;" onclick="closeScanSheet()">✕</button>
         </div>
         <p style="font-size:14px; color:var(--muted); margin-top:0;">
-          Штрих-код <b>${esc(parsed.code)}</b> ещё не привязан к товару в справочнике.
-          Попросите администратора привязать его или выдать права на привязку вашему устройству.
+          Штрих-код <b>${esc(parsed.code)}</b> ещё не в базе. Попросите администратора привязать его или выдать права вашему устройству.
         </p>
-        <div class="modal-actions">
-          <button class="btn-light" onclick="closeModal()">Закрыть</button>
-          <button class="btn-primary" onclick="openScannerModal()">📷 Сканировать ещё</button>
-        </div>
+        <button class="btn-primary btn-full" onclick="closeScanSheet()">Дальше (к камере)</button>
       `);
       return;
     }
 
     const options = state.data.catalog.map(c => `<option value="${esc(c.name)}"></option>`).join('');
-    showModal(`
+    showScanSheet(`
       <div class="modal-head">
-        <h2>Привязать штрих-код</h2>
-        <button class="btn-light" style="padding:6px 10px;" onclick="closeModal()">✕</button>
+        <h2>Новый штрих-код</h2>
+        <button class="btn-light" style="padding:6px 10px;" onclick="closeScanSheet()">✕</button>
       </div>
       <p style="font-size:13px; color:var(--muted); margin-top:0;">
-        Код <b>${esc(parsed.code)}</b> отсканирован впервые. Выберите товар из справочника — он запомнится навсегда:
+        Код <b>${esc(parsed.code)}</b> отсканирован впервые. Выберите товар из справочника:
       </p>
       <div class="field">
         <label>Товар из справочника</label>
@@ -1610,8 +1841,8 @@
         <datalist id="bind-catalog-list">${options}</datalist>
       </div>
       <div class="modal-actions">
-        <button class="btn-light" onclick="closeModal()">Отмена</button>
-        <button class="btn-primary" onclick="saveBindBarcode()">Привязать</button>
+        <button class="btn-light" onclick="closeScanSheet()">Отмена</button>
+        <button class="btn-primary" onclick="saveBindBarcodeInOverlay()">Привязать и далее</button>
       </div>
     `);
     setTimeout(() => {
@@ -1620,11 +1851,11 @@
     }, 50);
   }
 
-  function saveBindBarcode() {
+  function saveBindBarcodeInOverlay() {
     if (!pendingScanForBind) return;
     const name = (document.getElementById('bind-item-name').value || '').trim();
     const cat = state.data.catalog.find(c => normName(c.name) === normName(name));
-    if (!cat) return toast('Выберите точное название из списка справочника');
+    if (!cat) return toast('Выберите точное название из списка');
 
     const parsed = pendingScanForBind;
     pendingScanForBind = null;
@@ -1635,11 +1866,180 @@
 
     enqueueAction(
       { action: 'bindBarcode', name: cat.name, barcode: parsed.code },
-      cat.name,
-      `Привязка штрих-кода ${parsed.code}`
+      cat.name, `Привязка штрих-кода ${parsed.code}`
     );
     toast('Штрих-код привязан');
-    routeScannedItem(cat.name, parsed);
+    routeScannedInOverlay(cat.name, parsed);
+  }
+
+  function routeScannedInOverlay(name, parsed) {
+    const key = normName(name);
+    const openItem = state.data.open.find(i => normName(i.name) === key);
+    const closedItem = state.data.closed.find(i => normName(i.name) === key);
+
+    if (state.scanMode === 'closed') {
+      if (closedItem) {
+        openClosedSheetInOverlay(closedItem.row, parsed.prodDate, parsed.expiryDate);
+      } else {
+        showScanSheet(`
+          <div class="modal-head">
+            <h2>${esc(name)}</h2>
+            <button class="btn-light" style="padding:6px 10px;" onclick="closeScanSheet()">✕</button>
+          </div>
+          <p style="font-size:13px; color:var(--muted); margin-top:0;">
+            Товара нет на листе «От производителя».
+          </p>
+          <div class="modal-actions">
+            <button class="btn-light" onclick="closeScanSheet()">К камере</button>
+            ${openItem ? `<button class="btn-ok" onclick="openOpenSheetInOverlay(${openItem.row})">Открыть во «Вскрытых»</button>` : ''}
+          </div>
+        `);
+      }
+      return;
+    }
+
+    // Режим «Вскрытые»
+    if (openItem) {
+      openOpenSheetInOverlay(openItem.row);
+    } else {
+      showScanSheet(`
+        <div class="modal-head">
+          <h2>${esc(name)}</h2>
+          <button class="btn-light" style="padding:6px 10px;" onclick="closeScanSheet()">✕</button>
+        </div>
+        <p style="font-size:13px; color:var(--muted); margin-top:0;">
+          Товара нет на листе «Вскрытые».
+        </p>
+        <div class="modal-actions">
+          <button class="btn-light" onclick="closeScanSheet()">К камере</button>
+          ${closedItem ? `<button class="btn-primary" onclick="openClosedSheetInOverlay(${closedItem.row}, '${esc(parsed.prodDate)}', '${esc(parsed.expiryDate)}')">Открыть «От производителя»</button>` : ''}
+        </div>
+      `);
+    }
+  }
+
+  function openClosedSheetInOverlay(row, gs1Prod = '', gs1Exp = '') {
+    const item = state.data.closed.find(i => i.row === row);
+    if (!item) return closeScanSheet();
+    const hasGs1Date = !!(gs1Prod || gs1Exp);
+
+    wheelCtx = { type: 'closed', id: 'ws-closed', shelfLife: item.shelfLife, name: item.name };
+    closedModalState = {
+      mode: gs1Exp ? 'exp' : (gs1Prod ? 'prod' : (item.manualExpiry ? 'exp' : 'prod')),
+      prodDate: gs1Prod || item.prodDate || '',
+      manualExpiry: gs1Exp || item.manualExpiry || ''
+    };
+    showScanSheet(`
+      <div class="modal-head">
+        <h2>${esc(item.name)}</h2>
+        <button class="btn-light" style="padding:6px 10px;" onclick="closeScanSheet()">✕</button>
+      </div>
+      ${hasGs1Date ? `<div class="gs1-badge">✅ Дата считана из штрих-кода</div>` : ''}
+      <div class="current-date-pill">
+        Сейчас в учёте: <b>${item.expiry ? fmtDate(item.expiry) : 'нет даты'}</b>
+      </div>
+      <div class="seg-tabs">
+        <button id="seg-prod" class="seg-btn ${closedModalState.mode==='prod'?'active':''}" onclick="switchClosedMode('prod', 'ws-closed')">Дата производства</button>
+        <button id="seg-exp" class="seg-btn ${closedModalState.mode==='exp'?'active':''}" onclick="switchClosedMode('exp', 'ws-closed')">Годен до</button>
+      </div>
+      ${buildWheelHtml('ws-closed')}
+      <div class="modal-actions">
+        <button class="btn-light" onclick="closeScanSheet()">Отмена</button>
+        <button class="btn-primary" onclick="saveClosedSheetInOverlay(${row})">Сохранить</button>
+      </div>
+    `);
+    requestAnimationFrame(() => {
+      const initial = closedModalState.mode === 'exp' ? closedModalState.manualExpiry : closedModalState.prodDate;
+      setWheelDate('ws-closed', initial || todayIso(), false);
+    });
+  }
+
+  function saveClosedSheetInOverlay(row, forceOverwrite = false) {
+    const item = state.data.closed.find(i => i.row === row);
+    if (!item) return closeScanSheet();
+
+    const picked = getWheelDate('ws-closed');
+    const prodDate = closedModalState.mode === 'prod' ? picked : '';
+    const manualExpiry = closedModalState.mode === 'exp' ? picked : '';
+
+    let newExpiry = manualExpiry;
+    if (!newExpiry && prodDate && item.shelfLife) {
+      newExpiry = addDaysIso(prodDate, item.shelfLife);
+    }
+
+    if (!forceOverwrite && item.expiry && newExpiry && newExpiry > item.expiry) {
+      showScanSheet(`
+        <h2>⚠️ Внимание: более ранняя партия</h2>
+        <div class="fifo-box">
+          Сейчас в учёте активна партия до <b>${fmtDate(item.expiry)}</b>.<br><br>
+          Новый срок (<b>${fmtDate(newExpiry)}</b>) позже текущего. Если старая партия ещё на складе — не перезаписывайте её.
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <button class="btn-primary btn-full" onclick="closeScanSheet()">Оставить ${fmtDate(item.expiry)} (к камере)</button>
+          <button class="btn-danger btn-full" onclick="confirmClosedOverwriteInOverlay(${row}, '${esc(prodDate)}', '${esc(manualExpiry)}')">Старая кончилась — заменить на ${fmtDate(newExpiry)}</button>
+        </div>
+      `);
+      return;
+    }
+
+    setClosedDateWithUndo(
+      row, prodDate, manualExpiry, `✓ ${item.name}`,
+      manualExpiry ? `Годен до: ${fmtDate(manualExpiry)}` : `Произв.: ${fmtDate(prodDate)}`
+    );
+    closeScanSheet();
+  }
+
+  function confirmClosedOverwriteInOverlay(row, prodDate, manualExpiry) {
+    const item = state.data.closed.find(i => i.row === row);
+    setClosedDateWithUndo(
+      row, prodDate, manualExpiry, `✓ Партия заменена`,
+      manualExpiry ? `Замена (до ${fmtDate(manualExpiry)})` : `Замена (произв. ${fmtDate(prodDate)})`
+    );
+    closeScanSheet();
+  }
+
+  function openOpenSheetInOverlay(row, showWheel = false) {
+    const item = state.data.open.find(i => i.row === row);
+    if (!item) return closeScanSheet();
+
+    if (!showWheel) {
+      showScanSheet(`
+        <div class="modal-head">
+          <h2>${esc(item.name)}</h2>
+          <button class="btn-light" style="padding:6px 10px;" onclick="closeScanSheet()">✕</button>
+        </div>
+        <div class="current-date-pill">
+          Вскрыто: <b>${fmtDate(item.date)}</b> • Годен до: <b>${fmtDate(item.expiry)}</b>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <button class="btn-ok btn-full" onclick="setOpenToday(${row}); closeScanSheet();">Вскрыто сегодня</button>
+          <button class="btn-light btn-full" onclick="setOpenYesterday(${row}); closeScanSheet();">Вскрыто вчера</button>
+          <button class="btn-light btn-full" onclick="openOpenSheetInOverlay(${row}, true)">📅 Выбрать другую дату</button>
+          ${item.date ? `<button class="btn-danger btn-full" onclick="clearOpenDate(${row}); closeScanSheet();">Закончилось (очистить)</button>` : ''}
+        </div>
+      `);
+      return;
+    }
+
+    wheelCtx = { type: 'open', id: 'ws-open', shelfLife: item.shelfLife, name: item.name };
+    showScanSheet(`
+      <div class="modal-head">
+        <h2>${esc(item.name)}</h2>
+        <button class="btn-light" style="padding:6px 10px;" onclick="closeScanSheet()">✕</button>
+      </div>
+      ${buildWheelHtml('ws-open')}
+      <div class="modal-actions">
+        <button class="btn-light" onclick="openOpenSheetInOverlay(${row}, false)">Назад</button>
+        <button class="btn-primary" onclick="saveOpenSheetInOverlay(${row})">Сохранить</button>
+      </div>
+    `);
+    requestAnimationFrame(() => setWheelDate('ws-open', item.date || todayIso(), false));
+  }
+
+  function saveOpenSheetInOverlay(row) {
+    const date = getWheelDate('ws-open');
+    setOpenDateWithUndo(row, date, 'Сохранено', `Дата вскрытия: ${fmtDate(date)}`);
+    closeScanSheet();
   }
 
   // === Админ-панель ===
@@ -1826,7 +2226,7 @@
     }
   }
 
-  // === Барабан выбора даты + живой расчёт с приоритетом срока производителя ===
+  // === Барабан выбора даты + живой расчёт ===
   const MONTHS = ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек'];
   const YEARS = [2024, 2025, 2026, 2027, 2028, 2029, 2030, 2031, 2032];
   let wheelCtx = null;
@@ -2005,7 +2405,6 @@
     toast('Позиция удалена с листа');
   }
 
-  // === Локальный расчёт (с учётом MIN для вскрытых) + Очередь + Undo ===
   function calcDaysLeft(expiryIso) {
     if (!expiryIso) return null;
     const exp = new Date(expiryIso + 'T00:00:00');
@@ -2062,7 +2461,6 @@
       openMatch.expiry = openExp;
       openMatch.daysLeft = calcDaysLeft(openExp);
     }
-
     saveCache();
     return item;
   }
@@ -2131,8 +2529,6 @@
 
   function closeModal(e) {
     if (!e || e.target.id === 'modal-backdrop') {
-      stopScanner();
-      directBindTarget = null;
       document.getElementById('modal-backdrop').classList.add('hidden');
       wheelCtx = null;
     }
@@ -2186,8 +2582,8 @@
       <h2>${esc(item.name)}</h2>
       ${hasGs1Date ? `<div class="gs1-badge">✅ Дата считана из штрих-кода</div>` : ''}
       <div class="seg-tabs">
-        <button id="seg-prod" class="seg-btn ${closedModalState.mode==='prod'?'active':''}" onclick="switchClosedMode('prod')">Дата производства</button>
-        <button id="seg-exp" class="seg-btn ${closedModalState.mode==='exp'?'active':''}" onclick="switchClosedMode('exp')">Годен до</button>
+        <button id="seg-prod" class="seg-btn ${closedModalState.mode==='prod'?'active':''}" onclick="switchClosedMode('prod', 'w-closed')">Дата производства</button>
+        <button id="seg-exp" class="seg-btn ${closedModalState.mode==='exp'?'active':''}" onclick="switchClosedMode('exp', 'w-closed')">Годен до</button>
       </div>
       ${buildWheelHtml('w-closed')}
       <div class="modal-actions">
@@ -2205,12 +2601,12 @@
     });
   }
 
-  function switchClosedMode(mode) {
+  function switchClosedMode(mode, wheelId = 'w-closed') {
     closedModalState.mode = mode;
     document.getElementById('seg-prod').classList.toggle('active', mode === 'prod');
     document.getElementById('seg-exp').classList.toggle('active', mode === 'exp');
     const initial = mode === 'exp' ? closedModalState.manualExpiry : closedModalState.prodDate;
-    setWheelDate('w-closed', initial || todayIso(), true);
+    setWheelDate(wheelId, initial || todayIso(), true);
   }
 
   function saveClosedModal(row, forceOverwrite = false) {
