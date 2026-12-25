@@ -171,6 +171,7 @@
 
     .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
     .card-name { font-weight: 600; font-size: 15px; line-height: 1.3; }
+    .card-top-btns { display: flex; gap: 5px; flex-shrink: 0; }
     .badges-col { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
     .badge {
       font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 8px; white-space: nowrap;
@@ -187,6 +188,15 @@
     .card-actions button { flex: 1; min-width: 72px; }
     .card-actions.hot-row { flex-wrap: nowrap; }
     .card-actions.hot-row button { min-width: 0; padding: 9px 6px; font-size: 12.5px; }
+
+    /* Плашки штрих-кодов в Справочнике */
+    .barcode-list { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+    .barcode-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11.5px; padding: 3px 7px; border-radius: 7px;
+      background: var(--gray-bg); color: var(--gray-text);
+      border: 1px solid var(--border); user-select: all;
+    }
 
     /* Нижняя навигация и счётчики */
     nav {
@@ -241,6 +251,11 @@
     #scanner-reader {
       width: 100%; border-radius: 14px; overflow: hidden;
       background: #000; min-height: 250px; margin-bottom: 10px;
+    }
+    .scan-target-banner {
+      padding: 9px 12px; border-radius: 11px; background: rgba(37, 99, 235, 0.12);
+      color: var(--primary); font-size: 13px; font-weight: 600;
+      margin-bottom: 10px; text-align: center;
     }
     .scan-hint {
       font-size: 12.5px; color: var(--muted); text-align: center; margin: 6px 0 10px;
@@ -525,18 +540,21 @@
     return String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
   }
 
+  function isPfItem(name) {
+    return /^пф(\s|$)/i.test(String(name || '').trim());
+  }
+
   function normalizeBarcode(raw) {
     const digits = String(raw || '').replace(/\s+/g, '').replace(/[^0-9A-Za-z]/g, '');
     if (/^0\d{13}$/.test(digits)) return digits.slice(1);
     return digits;
   }
 
-  // Разбор обычных штрих-кодов и GS1 / Честный ЗНАК (вытаскивает GTIN и даты, если они есть)
+  // Разбор обычных штрих-кодов и GS1 / Честный ЗНАК
   function parseScannedCode(rawText) {
     const clean = String(rawText || '').trim();
     const res = { code: '', prodDate: '', expiryDate: '', isGs1: false };
 
-    // GS1 DataMatrix / GS1-128: начинается с 01 + 14 цифр GTIN (возможно с FNC1 \x1d)
     const gs1Match = clean.match(/^(?:\x1d|\]d2|\]C1)?01(\d{14})(.*)$/);
     if (gs1Match) {
       res.isGs1 = true;
@@ -620,6 +638,7 @@
     tab: 'hot',
     search: '',
     filter: 'active',
+    catalogFilter: 'all',
     updatedKeys: loadUpdatedKeys(),
     queue: loadQueue(),
     queueError: false,
@@ -1000,7 +1019,7 @@
       const placeholders = {
         open: 'Поиск по вскрытым...',
         closed: 'Поиск по срокам производителя...',
-        catalog: `Поиск по справочнику (${state.data.catalog.length} поз.)...`
+        catalog: `Поиск по названию или штрих-коду (${state.data.catalog.length} поз.)...`
       };
       input.placeholder = placeholders[tab];
     }
@@ -1284,28 +1303,59 @@
   }
 
   function renderCatalog(main) {
-    const q = state.search.toLowerCase();
-    const list = state.data.catalog.filter(i => i.name.toLowerCase().includes(q)).slice(0, 120);
+    const q = state.search.toLowerCase().trim();
     const isAdmin = state.role === 'admin';
+    const canBind = isAdmin || state.canBind;
 
-    let html = isAdmin
-      ? `<button class="btn-primary btn-full" style="margin-bottom:12px;" onclick="openCatalogModal()">+ Новая позиция в справочник</button>`
-      : '';
+    const allWithIdx = (state.data.catalog || []).map((item, idx) => ({ item, idx }));
+    const noCodeCount = allWithIdx.filter(({ item }) => !isPfItem(item.name) && (!item.barcodes || item.barcodes.length === 0)).length;
+    const withCodeCount = allWithIdx.filter(({ item }) => item.barcodes && item.barcodes.length > 0).length;
 
-    if (!list.length) html += `<div class="empty">Ничего не найдено</div>`;
-    list.forEach(item => {
-      const codesCount = (item.barcodes || []).length;
+    let html = `
+      <div class="filters">
+        <button class="chip ${noCodeCount?'chip-warn':''} ${state.catalogFilter==='nocode'?'active':''}" onclick="state.catalogFilter='nocode'; render();">Без кода (${noCodeCount})</button>
+        <button class="chip ${state.catalogFilter==='withcode'?'active':''}" onclick="state.catalogFilter='withcode'; render();">С кодом (${withCodeCount})</button>
+        <button class="chip ${state.catalogFilter==='all'?'active':''}" onclick="state.catalogFilter='all'; render();">Все (${allWithIdx.length})</button>
+      </div>`;
+
+    if (isAdmin) {
+      html += `<button class="btn-primary btn-full" style="margin-bottom:12px;" onclick="openCatalogModal()">+ Новая позиция в справочник</button>`;
+    }
+
+    let list = allWithIdx.filter(({ item }) => {
+      if (!q) return true;
+      return item.name.toLowerCase().includes(q) || (item.barcodes || []).some(b => b.toLowerCase().includes(q));
+    });
+
+    if (state.catalogFilter === 'nocode') {
+      list = list.filter(({ item }) => !isPfItem(item.name) && (!item.barcodes || item.barcodes.length === 0));
+    } else if (state.catalogFilter === 'withcode') {
+      list = list.filter(({ item }) => item.barcodes && item.barcodes.length > 0);
+    }
+
+    if (!list.length) {
+      html += `<div class="empty">${state.catalogFilter === 'nocode' && !q ? 'У всех товаров (кроме ПФ) уже есть штрих-коды 👍' : 'Ничего не найдено'}</div>`;
+    }
+
+    list.forEach(({ item, idx }) => {
+      const codes = item.barcodes || [];
       html += `
         <div class="card">
           <div class="card-top">
             <div class="card-name">${esc(item.name)}</div>
-            ${isAdmin ? `<button class="btn-light" style="padding:5px 9px;" onclick="openCatalogModal(${item.row})">✏️</button>` : ''}
+            <div class="card-top-btns">
+              ${canBind ? `<button class="btn-light" style="padding:5px 9px;" onclick="openScannerForItemByIdx(${idx})" title="Привязать штрих-код камерой">📷</button>` : ''}
+              ${isAdmin ? `<button class="btn-light" style="padding:5px 9px;" onclick="openCatalogModal(${item.row})" title="Редактировать">✏️</button>` : ''}
+            </div>
           </div>
           <div class="card-meta">
             <span>От производителя: <b>${item.closedDays || '—'} дн.</b></span>
             <span>После вскрытия: <b>${item.openDays || '—'} дн.</b></span>
-            ${codesCount ? `<span>📷 Кодов: <b>${codesCount}</b></span>` : ''}
           </div>
+          ${codes.length ? `
+            <div class="barcode-list">
+              ${codes.map(c => `<span class="barcode-pill">📷 ${esc(c)}</span>`).join('')}
+            </div>` : ''}
         </div>`;
     });
 
@@ -1318,6 +1368,7 @@
   let html5Qr = null;
   let torchOn = false;
   let scanLock = false;
+  let directBindTarget = null;
 
   async function stopScanner() {
     torchOn = false;
@@ -1330,19 +1381,28 @@
     }
   }
 
-  async function openScannerModal() {
+  function openScannerForItemByIdx(catIdx) {
+    const item = (state.data.catalog || [])[catIdx];
+    if (!item) return;
+    openScannerModal(item.name);
+  }
+
+  async function openScannerModal(targetName = null) {
     if (typeof Html5Qrcode === 'undefined') {
       return toast('Сканер ещё загружается — откройте один раз с интернетом для кэша');
     }
+    directBindTarget = targetName || null;
     scanLock = false;
+
     showModal(`
       <div class="modal-head">
-        <h2>📷 Сканер товара</h2>
+        <h2>${directBindTarget ? '📷 Привязка штрих-кода' : '📷 Сканер товара'}</h2>
         <div style="display:flex; gap:6px;">
           <button id="torch-btn" class="btn-light hidden" style="padding:6px 10px;" onclick="toggleTorch()" title="Фонарик">🔦</button>
           <button class="btn-light" style="padding:6px 10px;" onclick="closeModal()">✕</button>
         </div>
       </div>
+      ${directBindTarget ? `<div class="scan-target-banner">Товар: ${esc(directBindTarget)}</div>` : ''}
       <div id="scanner-reader"></div>
       <div class="scan-hint">Наведите камеру на штрих-код или квадратик «Честный ЗНАК»</div>
       <button class="btn-light btn-full" onclick="closeModal()">Закрыть</button>
@@ -1373,7 +1433,6 @@
         onBarcodeScanned,
         () => {}
       );
-      // Проверяем поддержку фонарика
       try {
         const caps = html5Qr.getRunningTrackCapabilities();
         if (caps && caps.torch) {
@@ -1402,12 +1461,52 @@
     if (scanLock) return;
     scanLock = true;
     if (navigator.vibrate) navigator.vibrate(60);
+    const bindTarget = directBindTarget;
+    directBindTarget = null;
     await stopScanner();
 
     const parsed = parseScannedCode(decodedText);
     if (!parsed.code) {
       toast('Не удалось распознать код');
       closeModal();
+      return;
+    }
+
+    // Режим быстрой привязки с карточки «Справочника»
+    if (bindTarget) {
+      const targetCat = state.data.catalog.find(c => normName(c.name) === normName(bindTarget));
+      if (!targetCat) {
+        toast('Товар не найден в справочнике');
+        closeModal();
+        return;
+      }
+
+      const existingOwner = state.data.catalog.find(c =>
+        Array.isArray(c.barcodes) && c.barcodes.includes(parsed.code)
+      );
+      if (existingOwner) {
+        if (normName(existingOwner.name) === normName(targetCat.name)) {
+          toast('Этот штрих-код уже привязан к этому товару');
+          closeModal();
+          return;
+        }
+        if (!confirm(`Код ${parsed.code} уже привязан к «${existingOwner.name}». Всё равно привязать его и к «${targetCat.name}»?`)) {
+          closeModal();
+          return;
+        }
+      }
+
+      if (!Array.isArray(targetCat.barcodes)) targetCat.barcodes = [];
+      if (!targetCat.barcodes.includes(parsed.code)) targetCat.barcodes.push(parsed.code);
+      saveCache();
+      closeModal();
+
+      enqueueAction(
+        { action: 'bindBarcode', name: targetCat.name, barcode: parsed.code },
+        targetCat.name,
+        `Привязка штрих-кода ${parsed.code}`
+      );
+      toast(`Код ${parsed.code} привязан`);
       return;
     }
 
@@ -1428,7 +1527,6 @@
     const openItem = state.data.open.find(i => normName(i.name) === key);
     const closedItem = state.data.closed.find(i => normName(i.name) === key);
 
-    // Если товар есть на обоих листах — даём быстрый выбор
     if (openItem && closedItem) {
       showModal(`
         <div class="modal-head">
@@ -1458,7 +1556,6 @@
       return;
     }
 
-    // Товар есть в справочнике, но его ещё нет на рабочих листах
     showModal(`
       <div class="modal-head">
         <h2>${esc(name)}</h2>
@@ -1545,7 +1642,7 @@
     routeScannedItem(cat.name, parsed);
   }
 
-  // === Админ-панель (Устройства + Права на штрих-коды + Журнал) ===
+  // === Админ-панель ===
   async function openAdminModal() {
     if (state.role !== 'admin') return;
     if (!navigator.onLine) return toast('Нет сети для загрузки журнала');
@@ -1958,7 +2055,6 @@
     }
     markUpdated('closed', item.name);
 
-    // Пересчитываем связанную позицию во «Вскрытых», если она есть
     const openMatch = state.data.open.find(o => normName(o.name) === normName(item.name));
     if (openMatch && openMatch.date && openMatch.shelfLife) {
       let openExp = addDaysIso(openMatch.date, openMatch.shelfLife);
@@ -2036,6 +2132,7 @@
   function closeModal(e) {
     if (!e || e.target.id === 'modal-backdrop') {
       stopScanner();
+      directBindTarget = null;
       document.getElementById('modal-backdrop').classList.add('hidden');
       wheelCtx = null;
     }
@@ -2116,7 +2213,6 @@
     setWheelDate('w-closed', initial || todayIso(), true);
   }
 
-  // Сохранение «От производителя» с защитой FIFO от затирания ближней партии
   function saveClosedModal(row, forceOverwrite = false) {
     const item = state.data.closed.find(i => i.row === row);
     if (!item) return;
