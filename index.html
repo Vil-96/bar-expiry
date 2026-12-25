@@ -380,11 +380,11 @@
     .quick-dates button { flex: 1; padding: 7px 8px; font-size: 12px; }
 
     .wheel-wrap {
-      position: relative; display: grid; grid-template-columns: 1fr 1.4fr 1.1fr;
-      height: 160px; background: var(--bg); border-radius: 14px;
-      border: 1px solid var(--border); overflow: hidden; margin-bottom: 10px;
-      user-select: none;
-    }
+  position: relative; display: grid; grid-template-columns: 0.8fr 1.9fr 1fr;
+  height: 160px; background: var(--bg); border-radius: 14px;
+  border: 1px solid var(--border); overflow: hidden; margin-bottom: 10px;
+  user-select: none;
+}
     .wheel-highlight {
       position: absolute; left: 6px; right: 6px; top: 60px; height: 40px;
       background: var(--wheel-hl); border-radius: 10px; pointer-events: none;
@@ -2227,7 +2227,7 @@
   }
 
   // === Барабан выбора даты + живой расчёт ===
-  const MONTHS = ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек'];
+  const MONTHS = ['Янв (1)', 'Фев (2)', 'Мар (3)', 'Апр (4)', 'Май (5)', 'Июн (6)', 'Июл (7)', 'Авг (8)', 'Сен (9)', 'Окт (10)', 'Ноя (11)', 'Дек (12)'];
   const YEARS = [2024, 2025, 2026, 2027, 2028, 2029, 2030, 2031, 2032];
   let wheelCtx = null;
   let wheelScrollRaf = null;
